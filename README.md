@@ -33,7 +33,7 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - **OPDS 1.2** (Atom) and **OPDS 2.0** (JSON) catalogs: by folders, titles, authors, series, genres, new books, bookshelf, search (OpenSearch), duplicate facets
 - Readers authenticate with HTTP Basic or a **personal feed link** (`/opds/t/<token>/`) for apps without login support
 - **KOReader progress sync** (kosync-compatible)
-- Optional **Telegram bot**: search, book cards, file delivery; users link their Telegram account from **Settings** with a one-time deep link (QR code for linking from a phone), no Telegram user name needed
+- Optional **Telegram bot**: search, book cards, file delivery, book uploads; users link their Telegram account from **Settings** with a one-time deep link (QR code for linking from a phone), no Telegram user name needed
 
 **Web app**
 - Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; full search
@@ -111,6 +111,7 @@ Set `Nopds__UploadPath` to let users add books themselves. On start a library fo
 - Uploads are **public** by default. The uploader can mark a book **private** when uploading or later (upload page or book page); private books are shown only to the uploader and admins — in the web app, OPDS feeds, downloads and the Telegram bot. Admins can change the privacy of any upload.
 - Files placed in the folder by other means (copied in by hand, or there before uploads were enabled) are treated as public uploads of the **first user** (the oldest account, normally the main admin) on the next scan.
 - When a scan finds an uploaded file missing, the book is **hidden**, not removed, so its owner and privacy come back with the file.
+- With the Telegram bot running, users with a **linked** Telegram account can also upload by sending a book file to the bot in a private chat. The same checks apply as on the web (accepted types, `Nopds__UploadMaxMegabytes`), plus Telegram's own 20 MB download limit for bots and a limit of 30 files per user per 10 minutes. Bot uploads are public; the reply has a button to make the book private (and back).
 - The folder must be writable. In Docker, bind it to a host folder so books survive container rebuilds — uncomment both lines in `docker-compose.yml`:
 
   ```yaml

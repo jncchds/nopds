@@ -1,5 +1,11 @@
 # Release Notes
 
+## v0.1.5 — 2026-10-16
+
+- feat: upload books through the Telegram bot — linked users send a book file in a private chat and it lands in the upload library with the same checks as web uploads (accepted types, size limit, owner recorded before the file is visible); the reply offers a button to make the book private or public again
+- feat: bot uploads are capped at Telegram's 20 MB bot download limit, a 2-minute download timeout and 30 files per user per 10 minutes; unlinked, unapproved or locked accounts cannot upload
+- refactor: web and bot uploads share one `BookUploader`, which also cuts off any upload stream at `Nopds__UploadMaxMegabytes`
+
 ## v0.1.4 — 2026-09-30
 
 - feat: link Telegram from **Settings** — a one-time deep link (`t.me/<bot>?start=…`, with a QR code for phones, valid 15 minutes) binds the Telegram account by its numeric id, so accounts without a Telegram user name work; the page confirms as soon as the bot has linked it, and **Unlink** removes the link

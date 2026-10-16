@@ -2,6 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Nopds.Infrastructure.Data;
+using Nopds.Scanner;
 
 namespace Nopds.Tests.Integration;
 
@@ -10,7 +14,8 @@ public sealed class UploadFixture : AppFixture
 {
     public string Uploads => Path.Combine(Root, "uploads");
 
-    protected override void Configure(IWebHostBuilder builder) => builder.UseSetting("Nopds:UploadPath", Uploads);
+    protected override void Configure(IWebHostBuilder builder) =>
+        builder.UseSetting("Nopds:UploadPath", Uploads).UseSetting("Nopds:UploadMaxMegabytes", "1");
 }
 
 public class UploadTests(UploadFixture app) : IClassFixture<UploadFixture>
@@ -82,6 +87,36 @@ public class UploadTests(UploadFixture app) : IClassFixture<UploadFixture>
 
         // The upload library cannot be deleted while it is configured.
         Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/v1/admin/libraries/{libraryId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Uploader_rejects_bad_files_and_leaves_nothing_behind()
+    {
+        await using var scope = app.Factory.Services.CreateAsyncScope();
+        var uploader = scope.ServiceProvider.GetRequiredService<BookUploader>();
+        var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
+        var userId = (await db.Users.FirstAsync()).Id;
+        var before = await db.Uploads.CountAsync();
+
+        // Streams are cut off at the size limit (1 MB here), whatever size the sender announced.
+        var chunk = new byte[64 * 1024];
+        var big = await Assert.ThrowsAsync<UploadRejectedException>(() => uploader.SaveAsync("big.fb2", async (s, c) =>
+        {
+            for (var i = 0; i < 32; i++)
+            {
+                await s.WriteAsync(chunk, c);
+            }
+        }, userId, "admin", false, "test", CancellationToken.None));
+        Assert.Equal(UploadRejection.TooLarge, big.Code);
+        Assert.Equal(UploadRejection.TooLarge, (await Assert.ThrowsAsync<UploadRejectedException>(() => uploader.CheckAsync("big.fb2", 2L << 20, CancellationToken.None))).Code);
+        Assert.Equal(UploadRejection.Unsupported, (await Assert.ThrowsAsync<UploadRejectedException>(() =>
+            uploader.SaveAsync("notes.exe", (s, c) => s.WriteAsync(chunk, c).AsTask(), userId, "admin", false, "test", CancellationToken.None))).Code);
+        Assert.Equal(UploadRejection.Empty, (await Assert.ThrowsAsync<UploadRejectedException>(() =>
+            uploader.SaveAsync("empty.fb2", (_, _) => Task.CompletedTask, userId, "admin", false, "test", CancellationToken.None))).Code);
+
+        Assert.Equal(before, await db.Uploads.CountAsync());
+        Assert.Empty(Directory.GetFiles(app.Uploads, "*.part"));
+        Assert.Equal("evil.fb2", BookUploader.SafeFileName("../../.evil.FB2"));
     }
 
     private static Task<HttpResponseMessage> UploadAsync(HttpClient client, string file, bool? isPrivate)

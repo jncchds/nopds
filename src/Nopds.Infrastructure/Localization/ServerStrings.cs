@@ -93,6 +93,49 @@ public static class ServerStrings
         ["tg.sending"] = ["Sending…", "Надсилаю…", "Wysyłam…", "Sende…"],
         ["tg.toolarge"] = ["The file is too large for Telegram.", "Файл завеликий для Telegram.", "Plik jest za duży dla Telegrama.", "Die Datei ist zu groß für Telegram."],
         ["tg.error"] = ["Sorry, something went wrong.", "Вибачте, сталася помилка.", "Przepraszamy, wystąpił błąd.", "Entschuldigung, etwas ist schiefgelaufen."],
+        ["tg.uploadHelp"] = [
+            "Send a book file to upload it to the library.",
+            "Надішліть файл книги, щоб завантажити його до бібліотеки.",
+            "Wyślij plik książki, aby dodać go do biblioteki.",
+            "Schick mir eine Buchdatei, um sie in die Bibliothek hochzuladen."],
+        ["tg.uploadNeedsAccount"] = [
+            "Uploading needs a library account. Link Telegram from the settings page of the library website first.",
+            "Для завантаження потрібен обліковий запис бібліотеки. Спочатку прив'яжіть Telegram на сторінці налаштувань сайту бібліотеки.",
+            "Przesyłanie wymaga konta w bibliotece. Najpierw połącz Telegram na stronie ustawień biblioteki.",
+            "Zum Hochladen ist ein Bibliothekskonto nötig. Verknüpfe Telegram zuerst in den Einstellungen der Bibliothekswebsite."],
+        ["tg.uploadOff"] = [
+            "Uploading is switched off in this library.",
+            "Завантаження книг у цій бібліотеці вимкнено.",
+            "Przesyłanie książek jest w tej bibliotece wyłączone.",
+            "Das Hochladen ist in dieser Bibliothek ausgeschaltet."],
+        ["tg.uploadUnsupported"] = [
+            "“{0}” is not a supported book file. Accepted: {1}.",
+            "«{0}» — непідтримуваний тип файлу. Підтримуються: {1}.",
+            "„{0}” nie jest obsługiwanym plikiem książki. Akceptowane: {1}.",
+            "„{0}“ ist kein unterstütztes Buchformat. Erlaubt: {1}."],
+        ["tg.uploadEmpty"] = ["“{0}” is empty.", "Файл «{0}» порожній.", "Plik „{0}” jest pusty.", "„{0}“ ist leer."],
+        ["tg.uploadTooLarge"] = [
+            "“{0}” is too large: the limit is {1} MB.",
+            "Файл «{0}» завеликий: обмеження — {1} МБ.",
+            "Plik „{0}” jest za duży: limit to {1} MB.",
+            "„{0}“ ist zu groß: Das Limit liegt bei {1} MB."],
+        ["tg.uploadBusy"] = [
+            "Too many uploads in a short time. Please wait a few minutes and try again.",
+            "Забагато завантажень за короткий час. Зачекайте кілька хвилин і спробуйте знову.",
+            "Zbyt wiele przesłań w krótkim czasie. Odczekaj kilka minut i spróbuj ponownie.",
+            "Zu viele Uploads in kurzer Zeit. Bitte warte ein paar Minuten und versuche es erneut."],
+        ["tg.uploadedPublic"] = [
+            "“{0}” is uploaded and will appear in the library after a short scan. It is public: everyone who can open the library sees it.",
+            "«{0}» завантажено, книга з'явиться в бібліотеці після короткого сканування. Вона публічна: її бачать усі, хто має доступ до бібліотеки.",
+            "„{0}” przesłano; pojawi się w bibliotece po krótkim skanowaniu. Jest publiczna: widzą ją wszyscy z dostępem do biblioteki.",
+            "„{0}“ ist hochgeladen und erscheint nach einem kurzen Scan in der Bibliothek. Es ist öffentlich: Alle mit Zugang zur Bibliothek sehen es."],
+        ["tg.uploadedPrivate"] = [
+            "“{0}” is uploaded and will appear in the library after a short scan. It is private: only you and the admins see it.",
+            "«{0}» завантажено, книга з'явиться в бібліотеці після короткого сканування. Вона приватна: її бачите лише ви та адміністратори.",
+            "„{0}” przesłano; pojawi się w bibliotece po krótkim skanowaniu. Jest prywatna: widzisz ją tylko ty i administratorzy.",
+            "„{0}“ ist hochgeladen und erscheint nach einem kurzen Scan in der Bibliothek. Es ist privat: Nur du und die Admins sehen es."],
+        ["tg.makePrivate"] = ["🔒 Make private", "🔒 Зробити приватною", "🔒 Ustaw jako prywatną", "🔒 Privat machen"],
+        ["tg.makePublic"] = ["🌐 Make public", "🌐 Зробити публічною", "🌐 Ustaw jako publiczną", "🌐 Öffentlich machen"],
     }.ToFrozenDictionary();
 
     public static string Get(string lang, string key)

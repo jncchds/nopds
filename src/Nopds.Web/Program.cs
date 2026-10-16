@@ -150,7 +150,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         .InitializeAsync(nopds.AutoMigrate, nopds.AdminUser, nopds.AdminPassword, nopds.AdminForce);
     var uploadPath = string.IsNullOrWhiteSpace(nopds.UploadPath) ? null : Path.GetFullPath(nopds.UploadPath, builder.Environment.ContentRootPath);
     await app.Services.GetRequiredService<UploadLibrary>().InitializeAsync(
-        scope.ServiceProvider.GetRequiredService<NopdsDbContext>(), uploadPath, app.Logger);
+        scope.ServiceProvider.GetRequiredService<NopdsDbContext>(), uploadPath, nopds.UploadMaxMegabytes, app.Logger);
 }
 
 app.UseForwardedHeaders();

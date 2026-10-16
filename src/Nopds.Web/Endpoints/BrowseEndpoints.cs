@@ -21,14 +21,14 @@ public static class BrowseEndpoints
     public static void MapBrowseEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/config", async (SettingsStore settings, ConversionService conversion, Microsoft.Extensions.Options.IOptions<NopdsOptions> options,
-            Nopds.Infrastructure.Uploads.UploadLibrary uploads, Nopds.Infrastructure.Data.NopdsDbContext db, Nopds.Telegram.TelegramLinks telegram, CancellationToken ct) =>
+            Nopds.Infrastructure.Uploads.UploadLibrary uploads, Nopds.Scanner.BookUploader uploader, Nopds.Telegram.TelegramLinks telegram, CancellationToken ct) =>
         {
             var s = settings.Current;
             var version = typeof(BrowseEndpoints).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
             UploadConfig? upload = null;
             if (uploads.Id is { } uploadId)
             {
-                var extensions = await UploadEndpoints.AcceptedExtensionsAsync(db, uploadId, ct);
+                var extensions = await uploader.AcceptedExtensionsAsync(ct);
                 upload = new UploadConfig(uploadId, extensions, options.Value.UploadMaxMegabytes);
             }
 

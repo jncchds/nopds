@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -12,6 +13,7 @@ using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Identity;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
+using Nopds.Scanner;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
@@ -23,13 +25,22 @@ namespace Nopds.Telegram;
 
 /// <summary>
 /// Bot conversation (ported from SimpleOPDS sopds_telebot): free-text search with a choice of books,
-/// authors or series, paged inline keyboards, book cards and file delivery (original or converted).
+/// authors or series, paged inline keyboards, book cards and file delivery (original or converted). Linked users may
+/// also send book files, which go into the upload library through the same <see cref="BookUploader"/> as web uploads.
 /// Callback data stays under Telegram's 64-byte limit by keeping search terms in a short-lived cache.
 /// </summary>
 internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStore settings, TelegramLinks links, ILogger<BotUpdateHandler> log) : IUpdateHandler
 {
     private const long MaxTelegramFile = 50L * 1024 * 1024;
+
+    /// <summary>Bots may download files of at most 20 MB from the Telegram Bot API.</summary>
+    private const long MaxTelegramDownload = 20L * 1024 * 1024;
+
+    private const int UploadsPerWindow = 30;
+    private static readonly TimeSpan UploadWindow = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(2);
     private static readonly MemoryCache Queries = new(new MemoryCacheOptions { SizeLimit = 10_000 });
+    private static readonly MemoryCache UploadCounts = new(new MemoryCacheOptions { SizeLimit = 10_000 });
 
     private sealed record Caller(AppUser? User, Scope Scope, string Lang);
 
@@ -41,10 +52,14 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             {
                 await OnMessageAsync(bot, message.Chat.Id, from, text.Trim(), ct);
             }
+            else if (update.Message is { Document: { } document } docMessage && docMessage.From is { } sender && docMessage.Chat.Type == ChatType.Private)
+            {
+                await OnDocumentAsync(bot, docMessage.Chat.Id, sender, document, ct);
+            }
             else if (update.CallbackQuery is { Data: { } data, Message: { } cbMessage } cb)
             {
                 await bot.AnswerCallbackQuery(cb.Id, cancellationToken: ct);
-                await OnCallbackAsync(bot, cbMessage.Chat.Id, cb.From, data, ct);
+                await OnCallbackAsync(bot, cbMessage.Chat.Id, cbMessage.Id, cb.From, data, ct);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -118,7 +133,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         {
             case "/start":
             case "/help":
-                await bot.SendMessage(chat, L.Get(lang, "tg.welcome"), cancellationToken: ct);
+                await bot.SendMessage(chat, Welcome(scope.ServiceProvider, caller), cancellationToken: ct);
                 return;
             case "/books":
             case "/authors":
@@ -133,7 +148,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
 
         if (text.StartsWith('/') || text.Length == 0)
         {
-            await bot.SendMessage(chat, L.Get(lang, "tg.welcome"), cancellationToken: ct);
+            await bot.SendMessage(chat, Welcome(scope.ServiceProvider, caller), cancellationToken: ct);
             return;
         }
 
@@ -146,6 +161,123 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             ],
         ]);
         await bot.SendMessage(chat, L.Format(lang, "tg.choose", text), replyMarkup: keyboard, cancellationToken: ct);
+    }
+
+    private static string Welcome(IServiceProvider sp, Caller caller)
+    {
+        var text = L.Get(caller.Lang, "tg.welcome");
+        return caller.User is not null && sp.GetRequiredService<UploadLibrary>().Enabled ? text + "\n\n" + L.Get(caller.Lang, "tg.uploadHelp") : text;
+    }
+
+    /// <summary>
+    /// A book file sent to the bot: only linked accounts that may sign in, with uploads on, within a per-user rate limit.
+    /// Type and size are checked before anything is downloaded; the download is capped and lands in a temporary file.
+    /// </summary>
+    private async Task OnDocumentAsync(ITelegramBotClient bot, long chat, User from, Document document, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var caller = await IdentifyAsync(sp, from, ct);
+        var lang = caller?.Lang ?? UiLanguages.Match(from.LanguageCode) ?? UiLanguages.Default;
+        if (caller is null)
+        {
+            await bot.SendMessage(chat, L.Get(lang, "tg.denied"), cancellationToken: ct);
+            return;
+        }
+
+        if (caller.User is not { } user)
+        {
+            await bot.SendMessage(chat, L.Get(lang, "tg.uploadNeedsAccount"), cancellationToken: ct);
+            return;
+        }
+
+        var uploader = sp.GetRequiredService<BookUploader>();
+        if (!uploader.Enabled)
+        {
+            await bot.SendMessage(chat, L.Get(lang, "tg.uploadOff"), cancellationToken: ct);
+            return;
+        }
+
+        if (!TakeUploadSlot(user.Id))
+        {
+            await bot.SendMessage(chat, L.Get(lang, "tg.uploadBusy"), cancellationToken: ct);
+            return;
+        }
+
+        var name = document.FileName ?? string.Empty;
+        var limit = Math.Min(uploader.MaxBytes, MaxTelegramDownload);
+        try
+        {
+            await uploader.CheckAsync(name, document.FileSize, ct);
+            if (document.FileSize > limit)
+            {
+                throw new UploadRejectedException(UploadRejection.TooLarge, name);
+            }
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(UploadTimeout);
+            var upload = await uploader.SaveAsync(name, (stream, c) => bot.GetInfoAndDownloadFile(document.FileId, stream, c),
+                user.Id, user.UserName, false, "telegram", timeout.Token);
+            uploader.Commit([upload]);
+            await bot.SendMessage(chat, UploadText(lang, upload.OriginalName, upload.IsPrivate), replyMarkup: PrivacyKeyboard(lang, upload.Id, upload.IsPrivate),
+                cancellationToken: ct);
+        }
+        catch (UploadRejectedException ex)
+        {
+            var display = Trim(ex.FileName.Length > 0 ? ex.FileName : "?", 80);
+            var message = ex.Code switch
+            {
+                UploadRejection.Empty => L.Format(lang, "tg.uploadEmpty", display),
+                UploadRejection.TooLarge => L.Format(lang, "tg.uploadTooLarge", display, limit / (1024 * 1024)),
+                _ => L.Format(lang, "tg.uploadUnsupported", display, string.Join(", ", await uploader.AcceptedExtensionsAsync(ct))),
+            };
+            await bot.SendMessage(chat, message, cancellationToken: ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            log.LogWarning(ex, "Telegram upload of {File} by {User} failed", name, user.UserName);
+            await bot.SendMessage(chat, L.Get(lang, "tg.error"), cancellationToken: ct);
+        }
+    }
+
+    /// <summary>Uploader or admin flips who sees an uploaded book, like the privacy toggle on the web upload page.</summary>
+    private async Task SetPrivacyAsync(ITelegramBotClient bot, long chat, int messageId, IServiceProvider sp, Caller caller, long uploadId, bool isPrivate,
+        CancellationToken ct)
+    {
+        var db = sp.GetRequiredService<NopdsDbContext>();
+        var upload = caller.User is null ? null : await db.Uploads.FirstOrDefaultAsync(u => u.Id == uploadId, ct);
+        if (upload is null || (!caller.Scope.IsAdmin && upload.UserId != caller.User!.Id))
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        upload.IsPrivate = isPrivate;
+        await db.SaveChangesAsync(ct);
+        StatsInvalidation.Invalidate();
+        await bot.EditMessageText(chat, messageId, UploadText(caller.Lang, upload.OriginalName, isPrivate), replyMarkup: PrivacyKeyboard(caller.Lang, upload.Id, isPrivate),
+            cancellationToken: ct);
+    }
+
+    private static string UploadText(string lang, string name, bool isPrivate) =>
+        L.Format(lang, isPrivate ? "tg.uploadedPrivate" : "tg.uploadedPublic", Trim(name, 80));
+
+    private static InlineKeyboardMarkup PrivacyKeyboard(string lang, long uploadId, bool isPrivate) =>
+        new([[InlineKeyboardButton.WithCallbackData(L.Get(lang, isPrivate ? "tg.makePublic" : "tg.makePrivate"), $"u:{uploadId}:{(isPrivate ? 0 : 1)}")]]);
+
+    /// <summary>Counts a file against the user's upload allowance for the current window.</summary>
+    private static bool TakeUploadSlot(Guid userId)
+    {
+        lock (UploadCounts)
+        {
+            var count = UploadCounts.GetOrCreate(userId, e =>
+            {
+                e.Size = 1;
+                e.AbsoluteExpirationRelativeToNow = UploadWindow;
+                return new StrongBox<int>();
+            })!;
+            return ++count.Value <= UploadsPerWindow;
+        }
     }
 
     private async Task LinkAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, User from, string token, CancellationToken ct)
@@ -169,7 +301,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         await bot.SendMessage(chat, L.Format(lang, "tg.linked", user.UserName ?? string.Empty) + "\n\n" + L.Get(lang, "tg.welcome"), cancellationToken: ct);
     }
 
-    private async Task OnCallbackAsync(ITelegramBotClient bot, long chat, User from, string data, CancellationToken ct)
+    private async Task OnCallbackAsync(ITelegramBotClient bot, long chat, int messageId, User from, string data, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
@@ -197,6 +329,9 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
                 break;
             case "d" when p.Length == 3:
                 await SendBookAsync(bot, chat, sp, caller, long.Parse(p[1]), p[2], ct);
+                break;
+            case "u" when p.Length == 3:
+                await SetPrivacyAsync(bot, chat, messageId, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
                 break;
         }
     }

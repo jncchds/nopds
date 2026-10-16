@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Nopds.Domain.Entities;
-using Nopds.Formats;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
-using Nopds.Infrastructure.Uploads;
 using Nopds.Scanner;
 using Nopds.Web.Auth;
 using Nopds.Web.Infrastructure;
@@ -39,10 +37,10 @@ public static class UploadEndpoints
             return await ToDtosAsync(db, rows, user, ct);
         });
 
-        g.MapPost("", async ([FromForm] IFormFileCollection files, [FromForm] bool? isPrivate, CurrentUser user, UploadLibrary uploads,
-            NopdsDbContext db, ScanCoordinator scans, ILoggerFactory loggers, CancellationToken ct) =>
+        g.MapPost("", async ([FromForm] IFormFileCollection files, [FromForm] bool? isPrivate, CurrentUser user, BookUploader uploader,
+            NopdsDbContext db, CancellationToken ct) =>
         {
-            if (uploads.Id is not { } libraryId || uploads.RootPath is not { } root)
+            if (!uploader.Enabled)
             {
                 return Results.NotFound();
             }
@@ -52,35 +50,31 @@ public static class UploadEndpoints
                 return Results.BadRequest(new { error = "No file." });
             }
 
-            var accepted = await AcceptedExtensionsAsync(db, libraryId, ct);
-            foreach (var f in files)
-            {
-                var ext = Path.GetExtension(f.FileName).TrimStart('.').ToLowerInvariant();
-                if (!accepted.Contains(ext))
-                {
-                    return Results.BadRequest(new { error = $"Unsupported file type: {f.FileName}" });
-                }
-
-                if (f.Length == 0)
-                {
-                    return Results.BadRequest(new { error = $"File is empty: {f.FileName}" });
-                }
-            }
-
-            var log = loggers.CreateLogger(nameof(UploadEndpoints));
             var saved = new List<Upload>();
-            foreach (var f in files)
+            try
             {
-                saved.Add(await SaveAsync(db, libraryId, root, f, user.Id!.Value, isPrivate == true, ct));
-                log.LogInformation("User {User} uploaded {File} ({Privacy})", user.Name, saved[^1].RelPath, isPrivate == true ? "private" : "public");
+                foreach (var f in files)
+                {
+                    await uploader.CheckAsync(f.FileName, f.Length, ct);
+                }
+
+                foreach (var f in files)
+                {
+                    saved.Add(await uploader.SaveAsync(f.FileName, (s, c) => f.CopyToAsync(s, c), user.Id!.Value, user.Name, isPrivate == true, "web", ct));
+                }
+            }
+            catch (UploadRejectedException ex)
+            {
+                uploader.Commit(saved);
+                return Results.BadRequest(new { error = ex.Code switch
+                {
+                    UploadRejection.Empty => $"File is empty: {ex.FileName}",
+                    UploadRejection.TooLarge => $"File is too large: {ex.FileName}",
+                    _ => $"Unsupported file type: {ex.FileName}",
+                } });
             }
 
-            foreach (var u in saved)
-            {
-                scans.Enqueue(new ScanRequest(libraryId, u.RelPath, "upload"));
-            }
-
-            StatsInvalidation.Invalidate();
+            uploader.Commit(saved);
             return Results.Ok(await ToDtosAsync(db, saved, user, ct));
         })
         .DisableAntiforgery()
@@ -101,110 +95,6 @@ public static class UploadEndpoints
             StatsInvalidation.Invalidate();
             return Results.Ok((await ToDtosAsync(db, [upload], user, ct))[0]);
         });
-    }
-
-    /// <summary>File types the upload library indexes (plus ZIP archives when it scans them).</summary>
-    public static async Task<string[]> AcceptedExtensionsAsync(NopdsDbContext db, int libraryId, CancellationToken ct)
-    {
-        var lib = await db.Libraries.AsNoTracking().Where(l => l.Id == libraryId).Select(l => new { l.Extensions, l.ScanZip }).FirstOrDefaultAsync(ct);
-        if (lib is null)
-        {
-            return [];
-        }
-
-        var list = lib.Extensions.Select(e => e.TrimStart('.').ToLowerInvariant()).ToList();
-        if (lib.ScanZip)
-        {
-            list.Add("zip");
-        }
-
-        return list.Distinct().ToArray();
-    }
-
-    private static async Task<Upload> SaveAsync(NopdsDbContext db, int libraryId, string root, IFormFile file, Guid userId, bool isPrivate, CancellationToken ct)
-    {
-        var name = SafeFileName(file.FileName);
-        var temp = Path.Combine(root, $".upload-{Guid.NewGuid():N}.part");
-        try
-        {
-            await using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-            {
-                await file.CopyToAsync(target, ct);
-            }
-
-            for (var attempt = 1; ; attempt++)
-            {
-                var candidate = attempt == 1
-                    ? name
-                    : $"{Path.GetFileNameWithoutExtension(name)} ({attempt}){Path.GetExtension(name)}";
-                var full = BookStorage.FullPath(root, candidate);
-                if (File.Exists(full) || await db.Uploads.AnyAsync(u => u.LibraryId == libraryId && u.RelPath == candidate, ct))
-                {
-                    continue;
-                }
-
-                // Ownership is recorded before the file becomes visible, so no scan can see it as a public book first.
-                var upload = new Upload
-                {
-                    LibraryId = libraryId, RelPath = candidate, OriginalName = Truncate(Path.GetFileName(file.FileName), 512), UserId = userId,
-                    IsPrivate = isPrivate, FileSize = file.Length,
-                };
-                db.Uploads.Add(upload);
-                try
-                {
-                    await db.SaveChangesAsync(ct);
-                }
-                catch (DbUpdateException) when (attempt < 100)
-                {
-                    db.Uploads.Entry(upload).State = EntityState.Detached;
-                    continue;
-                }
-
-                try
-                {
-                    File.Move(temp, full);
-                }
-                catch (IOException) when (attempt < 100)
-                {
-                    db.Uploads.Remove(upload);
-                    await db.SaveChangesAsync(CancellationToken.None);
-                    continue;
-                }
-
-                return upload;
-            }
-        }
-        finally
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-        }
-    }
-
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
-
-    /// <summary>Keeps only the file name, without path parts, control or reserved characters.</summary>
-    public static string SafeFileName(string fileName)
-    {
-        var name = Path.GetFileName(fileName.Replace('\\', '/'));
-        var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|']).ToHashSet();
-        var chars = name.Select(c => char.IsControl(c) || invalid.Contains(c) ? '_' : c).ToArray();
-        name = new string(chars).Trim().TrimStart('.', ' ');
-        var ext = Path.GetExtension(name);
-        var stem = Path.GetFileNameWithoutExtension(name);
-        if (stem.Length == 0)
-        {
-            stem = "book";
-        }
-
-        if (stem.Length > 150)
-        {
-            stem = stem[..150].TrimEnd();
-        }
-
-        return stem + ext.ToLowerInvariant();
     }
 
     private static async Task<List<UploadDto>> ToDtosAsync(NopdsDbContext db, List<Upload> rows, CurrentUser user, CancellationToken ct)

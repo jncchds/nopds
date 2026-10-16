@@ -14,13 +14,17 @@ public sealed class UploadLibrary
 
     public bool Enabled => Id is not null;
 
+    /// <summary>Largest accepted upload (Nopds:UploadMaxMegabytes).</summary>
+    public long MaxBytes { get; private set; } = 200L * 1024 * 1024;
+
     /// <summary>Every user may browse the upload library, whatever their library restrictions.</summary>
     public int[]? Extend(int[]? allowedLibraries) =>
         allowedLibraries is null || Id is not { } id || allowedLibraries.Contains(id) ? allowedLibraries : [.. allowedLibraries, id];
 
     /// <summary>Finds or creates the upload library for <paramref name="path"/>; with no path, uploads are switched off.</summary>
-    public async Task InitializeAsync(NopdsDbContext db, string? path, ILogger log, CancellationToken ct = default)
+    public async Task InitializeAsync(NopdsDbContext db, string? path, int maxMegabytes, ILogger log, CancellationToken ct = default)
     {
+        MaxBytes = Math.Max(1, maxMegabytes) * 1024L * 1024;
         var current = await db.Libraries.Where(l => l.IsUploads).ToListAsync(ct);
         if (string.IsNullOrWhiteSpace(path))
         {
