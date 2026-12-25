@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Mockup of shelves and read status (T5). Tokens are copied from ClientApp/src/index.css. ?view=shelves|book|list|shelf, &dark for the dark theme. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelves: mockup</title>
+<style>
+:root{--bg:#f6f1e8;--surface:#fffcf6;--surface-2:#efe7da;--border:#e2d6c3;--text:#2b2118;--muted:#76675a;--input:#fbf8f2;--accent:#8f4f17;--accent-contrast:#fffaf2;--faint:#8f4f171a;--leaf:#3f6b4f;--leaf-faint:#3f6b4f1a;--danger:#b42318;color-scheme:light}
+.dark{--bg:#15110d;--surface:#211a14;--surface-2:#2b221a;--border:#3b3026;--text:#ece2d2;--muted:#a6978a;--input:#15110d;--accent:#d19a4f;--accent-contrast:#1a130c;--faint:#d19a4f24;--leaf:#86b59a;--leaf-faint:#86b59a1f;--danger:#f07167;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'Inter Variable',Inter,system-ui,sans-serif}
+.shell{display:flex;min-height:100vh}
+aside{width:240px;flex:none;background:var(--surface);border-right:1px solid var(--border);padding:8px 4px}
+aside div{padding:6px 8px;border-radius:6px;white-space:nowrap;overflow:hidden}
+aside .on{background:var(--faint);color:var(--accent)}
+aside i{display:inline-block;width:22px;margin-right:8px;text-align:center;font-style:normal}
+main{flex:1;min-width:0;padding:24px 32px}
+.wrap{max-width:1152px;margin:auto}
+h1{font-size:1.4rem;margin:0}h2{font-size:1.05rem;margin:28px 0 12px}
+.title{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:6px}
+.sub{color:var(--muted);margin:0 0 20px}.muted{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;border:1px solid transparent;background:none;color:var(--muted);white-space:nowrap}
+.primary{background:var(--accent);color:var(--accent-contrast)}.secondary{border-color:var(--border);font-weight:500}.ghost{font-weight:500}
+.danger{border-color:var(--danger);color:var(--danger)}
+.set{border-color:var(--accent);color:var(--accent);background:var(--faint)}
+.split{display:inline-flex}.split>:first-child{border-radius:6px 0 0 6px}.split>:last-child{border-radius:0 6px 6px 0;margin-left:-1px;padding:6px 7px}
+.input{border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);padding:6px 10px;font:inherit}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tile{padding:14px 12px;display:flex;gap:14px;align-items:center;position:relative}
+.tile b{display:block}.tile .t{min-width:0;flex:1}
+.tile .dots{align-self:flex-start;padding:2px 6px;margin:-4px -6px 0 0}
+.fan{width:92px;height:72px;position:relative;flex:none}
+.fan .c{position:absolute;width:48px;top:0;box-shadow:0 1px 4px #0005}
+.fan .c:nth-child(1){left:0;z-index:3}.fan .c:nth-child(2){left:22px;z-index:2;filter:brightness(.88)}.fan .c:nth-child(3){left:44px;z-index:1;filter:brightness(.76)}
+.none{width:48px;height:72px;border:1px dashed var(--border);border-radius:5px}
+.c{aspect-ratio:2/3;border-radius:5px;overflow:hidden;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.menu{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px #0004;padding:4px 0;min-width:190px}
+.menu div{padding:6px 12px}.menu .hr{height:1px;padding:0;margin:4px 0;background:var(--border)}
+.panel{position:absolute;z-index:9;top:calc(100% + 4px);left:0;width:270px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px #0004;padding:6px 0}
+.panel .h{padding:6px 14px 2px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.panel .o{display:flex;gap:10px;align-items:center;padding:7px 14px}.panel .o.on{background:var(--faint);color:var(--accent);font-weight:600}
+.panel .o span{flex:1;min-width:0}.panel .hr{height:1px;background:var(--border);margin:6px 0}
+.panel .new{display:flex;gap:6px;padding:6px 12px 6px}.panel .new .input{flex:1;min-width:0}
+.box{width:16px;height:16px;border:1.5px solid var(--muted);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:none;background:var(--input)}
+.box.on{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast)}
+.row{display:flex;gap:16px;padding:16px 24px;margin-bottom:12px;align-items:flex-start;position:relative}
+.row>.c{width:64px;flex:none}.row .m{flex:1;min-width:0}.row .a{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
+.row .n{font-weight:700;font-size:1.05rem;margin-bottom:3px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.pill{font-size:12px;border-radius:4px;padding:2px 8px;background:color-mix(in srgb,var(--muted) 10%,transparent);color:var(--muted)}
+.chip{background:var(--faint);color:var(--accent)}.leaf{background:var(--leaf-faint);color:var(--leaf)}
+.st{font-weight:600}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}
+.prog{height:4px;max-width:320px;background:var(--faint);border-radius:4px;margin-top:8px}.prog i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;margin-bottom:12px;border-color:var(--accent)}
+.sp{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:20px 16px}
+.g .w{position:relative}.g .c{font-size:15px;padding:10px;text-align:center}
+.badge{position:absolute;left:6px;bottom:8px;font-size:11px;font-weight:600;color:#fff;background:#000a;border-radius:4px;padding:2px 7px}
+.bm{position:absolute;right:6px;bottom:8px;width:28px;height:28px;border-radius:6px;background:#000a;color:#fff;display:grid;place-items:center}
+.g b{display:block;margin-top:8px;line-height:1.3}
+.hero{display:flex;gap:24px}.hero>.c{width:208px;flex:none;font-size:22px;text-align:center;padding:14px;align-self:flex-start}
+.hero h1{font-size:1.85rem}.acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+@media(max-width:768px){
+ aside{width:48px}aside div{padding:6px 9px}aside b,aside span{display:none}
+ main{padding:24px 16px}
+ .tiles{grid-template-columns:1fr}
+ .row{padding:14px 14px;gap:12px;flex-wrap:wrap}.row>.c{width:56px}.row .m{flex-basis:60%}
+ .row .a{flex-direction:row;width:100%;align-items:center;justify-content:flex-end}.row .a .size{margin-right:auto}
+ .hero{flex-direction:column}.hero>.c{width:160px;align-self:center}
+ .grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside>
+ <div><i>☰</i><b>.NET OPDS</b></div><div><i>🏠</i><span>Home</span></div><div data-nav="list book"><i>📖</i><span>Books</span></div><div><i>👤</i><span>Authors</span></div>
+ <div><i>📚</i><span>Series</span></div><div><i>🏷️</i><span>Genres</span></div><div><i>🗂️</i><span>Folders</span></div><div data-nav="shelves shelf"><i>🔖</i><span>My shelves</span></div><div><i>📤</i><span>Upload</span></div><div><i>⚙️</i><span>Settings</span></div>
+</aside>
+<main><div class="wrap" id="v"></div></main>
+</div>
+<script>
+const q=new URLSearchParams(location.search),view=q.get('view')||'shelves'
+if(q.has('dark'))document.documentElement.classList.add('dark')
+document.querySelectorAll('[data-nav]').forEach(e=>e.dataset.nav.split(' ').includes(view)&&e.classList.add('on'))
+const I={mark:'<svg viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',plus:'<svg viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6"/></svg>',book:'<svg viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>',ok:'<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',down:'<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',dl:'<svg viewBox="0 0 24 24"><path d="M12 15V3M7 10l5 5 5-5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'}
+const cov=(t,h)=>`<div class="c" style="background:linear-gradient(160deg,hsl(${h} 35% 38%),hsl(${h+40} 40% 22%))">${t}</div>`
+const fan=(...a)=>`<div class="fan">${a.map((x,i)=>cov(x[0],x[1])).join('')||'<div class="none"></div>'}</div>`
+const panel=(st,extra='')=>`<div class="panel" style="${extra}"><div class="h">Status</div>
+${[['Want to read','mark'],['Reading','book'],['Finished','ok']].map(([n,i])=>`<div class="o ${n===st?'on':''}">${I[i]}<span>${n}</span>${n===st?I.ok:''}</div>`).join('')}
+<div class="o muted">${I.x}<span>No status</span></div><div class="hr"></div><div class="h">Shelves</div>
+<div class="o"><i class="box on">✓</i><span>Winter evenings</span></div><div class="o"><i class="box"></i><span>For the book club</span></div><div class="o"><i class="box on">✓</i><span>Ukrainian classics</span></div>
+<div class="new"><input class="input" placeholder="New shelf…"><button class="btn secondary">Add</button></div></div>`
+const row=(t,au,ini,h,st,o={})=>{const ic={'Want to read':'mark',Reading:'book',Finished:'ok'}[st]
+return `<div class="card row">${o.sel!==undefined?`<i class="box ${o.sel?'on':''}" style="margin-top:4px;width:20px;height:20px">${o.sel?'✓':''}</i>`:''}${cov(ini,h)}<div class="m"><div class="n">${t}</div><div class="muted">${au}</div>
+<div class="pills">${st?`<span class="pill st ${st==='Finished'?'leaf':'chip'}">${st}${o.p?` · ${o.p}%`:''}</span>`:''}<span class="pill chip">Classic prose</span><span class="pill">uk</span><span class="pill leaf">EPUB</span></div>
+<div class="clamp">${o.d||'A story about a village, a mill and a promise that three generations of one family try to keep.'}</div>${o.p?`<div class="prog"><i style="width:${o.p}%"></i></div>`:''}</div>
+<div class="a"><span class="muted size" style="font-size:12px">1.2 MB</span><button class="btn primary">Read →</button><div style="display:flex;gap:6px;position:relative"><button class="btn secondary ${st?'set':''}" style="padding:6px 9px" title="Status and shelves">${st?I[ic]:I.plus}</button><span class="split"><button class="btn secondary">${I.dl} FB2</button><button class="btn secondary">${I.down}</button></span>${o.open?panel(st,'left:auto;right:0'):''}</div></div></div>`}
+const V={
+shelves:()=>`<div class="title"><h1>My shelves</h1><button class="btn secondary">+ New shelf</button></div><p class="sub">Only you see your shelves and reading status.</p>
+<div class="tiles" style="grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr))">
+<div class="card tile">${fan(['КП',10],['LN',210],['ТЗ',120])}<div class="t"><b>Want to read</b><span class="muted">14 books</span></div></div>
+<div class="card tile">${fan(['Г',330],['СП',45])}<div class="t"><b>Reading</b><span class="muted">2 books</span></div></div>
+<div class="card tile">${fan(['ЗБ',160],['MM',260],['Е',25])}<div class="t"><b>Finished</b><span class="muted">57 books</span></div></div>
+<div class="card tile">${fan(['TI',80],['HD',300],['OB',190])}<div class="t"><b>History</b><span class="muted">Opened and downloaded</span></div></div>
+</div>
+<h2>Your shelves</h2>
+<div class="tiles">
+<div class="card tile">${fan(['СП',45],['WE',230],['ЛП',350])}<div class="t"><b>Winter evenings</b><span class="muted">8 books</span></div><button class="btn ghost dots">⋯</button></div>
+<div class="card tile">${fan(['КК',60],['NP',200])}<div class="t"><b>For the book club</b><span class="muted">2 books</span></div><button class="btn ghost dots">⋯</button><div class="menu" style="right:8px;top:36px"><div>Rename</div><div>Move up</div><div>Move down</div><div class="hr"></div><div style="color:var(--danger)">Delete shelf</div></div></div>
+<div class="card tile">${fan(['Г',330],['ТЗ',120],['КП',10])}<div class="t"><b>Ukrainian classics</b><span class="muted">31 books</span></div><button class="btn ghost dots">⋯</button></div>
+<div class="card tile">${fan()}<div class="t"><b>To lend</b><span class="muted">Empty</span></div><button class="btn ghost dots">⋯</button></div>
+</div><div style="height:110px"></div>`,
+book:()=>`<div class="hero">${cov('Тіні забутих предків',120)}<div style="flex:1;min-width:0"><h1>Тіні забутих предків</h1><p style="font-size:1.1rem;margin:8px 0;color:var(--accent)">Михайло Коцюбинський</p>
+<div class="acts"><button class="btn primary">${I.book} Read</button><span class="split"><button class="btn secondary">${I.dl} EPUB</button><button class="btn secondary">${I.down}</button></span>
+<span style="position:relative"><span class="split"><button class="btn secondary set">${I.mark} Want to read</button><button class="btn secondary set">${I.down}</button></span>${panel('Want to read')}</span><button class="btn ghost">Edit</button></div>
+<div class="pills"><span class="pill chip">Classic prose</span><span class="pill chip">Drama</span></div>
+<div class="muted">Format&ensp;<span style="color:var(--text)">EPUB</span><br>Size&ensp;<span style="color:var(--text)">1.2 MB</span><br>Language&ensp;<span style="color:var(--text)">uk</span></div></div></div><div style="height:300px"></div>`,
+list:()=>`<div class="title"><h1>Books</h1><select class="input"><option>By title</option></select><select class="input"><option>All languages</option></select></div><p></p>
+${row('Гайдамаки','Тарас Шевченко','Г',330,'Reading',{p:42})}${row('Захар Беркут','Іван Франко','ЗБ',160,'Finished')}${row('Кайдашева сім’я','Іван Нечуй-Левицький','КС',60,'')}${row('Тіні забутих предків','Михайло Коцюбинський','ТЗ',120,'Want to read',{open:1})}
+<h2>The same as covers</h2><div class="grid">${[['Гайдамаки','Тарас Шевченко',330,'42%'],['Захар Беркут','Іван Франко',160,'✓ Finished'],['Кайдашева сім’я','Іван Нечуй-Левицький',60,''],['Тіні забутих предків','М. Коцюбинський',120,'Want to read']].map(b=>`<div class="g"><div class="w">${cov(b[0],b[2])}${b[3]?`<span class="badge">${b[3]}</span>`:''}<span class="bm">${b[3]?I.mark:I.plus}</span></div><b>${b[0]}</b><span class="muted" style="font-size:12px">${b[1]}</span></div>`).join('')}</div><div style="height:40px"></div>`,
+shelf:()=>`<div class="muted" style="margin-bottom:4px"><span style="color:var(--accent)">My shelves</span> /</div><div class="title"><h1>Winter evenings</h1><span class="muted">8 books</span><button class="btn ghost">Rename</button><button class="btn ghost">Delete</button></div>
+<div class="title" style="margin:10px 0 14px"><select class="input"><option>Last added first</option></select><select class="input"><option>All languages</option></select><select class="input"><option>All formats</option></select><span class="sp"></span><button class="btn secondary">Select</button><span class="split"><button class="btn secondary set">☰</button><button class="btn secondary">▦</button></span></div>
+<div class="card bar"><b>2 selected</b><button class="btn ghost" style="color:var(--accent)">Select all</button><span class="sp"></span><button class="btn danger">Remove from shelf</button><button class="btn ghost">Cancel</button></div>
+${row('Лісова пісня','Леся Українка','ЛП',350,'Finished',{sel:1})}${row('Сойчине крило','Іван Франко','СК',45,'Reading',{sel:0,p:71})}${row('Intermezzo','Михайло Коцюбинський','I',230,'',{sel:1})}`}
+document.getElementById('v').innerHTML=V[view]()
+</script>
+</body>
+</html>
