@@ -63,7 +63,14 @@
   "search": {
     "hint": "Wpisz tytuł, autora lub serię w pole wyszukiwania.",
     "placeholder": "Szukaj tytułów, autorów, serii…",
-    "results": "Wyniki dla „{{q}}”"
+    "results": "Wyniki dla „{{q}}”",
+    "similar": "Brak dokładnych wyników. Oto podobne."
+  },
+  "filter": {
+    "allFormats": "Wszystkie formaty",
+    "allLanguages": "Wszystkie języki",
+    "clear": "Wyczyść filtry",
+    "none": "Brak książek pasujących do filtrów."
   },
   "stats": {
     "authors": "Autorzy",

@@ -116,7 +116,7 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
     }
 
     /// <summary>Similarity steps of the typo fallback: the first one that finds something wins, so close matches are not diluted.</summary>
-    private static readonly double[] SimilaritySteps = [0.7, 0.55, 0.4];
+    private static readonly double[] SimilaritySteps = [0.7, 0.55, 0.4, 0.3];
 
     /// <summary>Whole words must be this similar too; without it "волшебник" is close to "Волин … печник".</summary>
     private const double MinWordSimilarity = 0.3;
@@ -251,19 +251,7 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
             q = q.Where(b => b.CatalogId == catalogId);
         }
 
-        if (!string.IsNullOrEmpty(query.BookLanguage))
-        {
-            // "en" also finds "en-US" and "en_GB".
-            var bl = query.BookLanguage.ToLowerInvariant();
-            q = q.Where(b => b.Lang == bl || EF.Functions.Like(b.Lang!, Like(bl) + "-%") || EF.Functions.Like(b.Lang!, Like(bl) + "\\_%"));
-        }
-
-        if (!string.IsNullOrEmpty(query.Format))
-        {
-            var f = query.Format.ToLowerInvariant();
-            q = q.Where(b => b.Format == f);
-        }
-
+        q = WithFilters(q, query.BookLanguage, query.Format);
         if (query.EditionsOf is { } editionsOf)
         {
             var dup = await db.Books.Where(b => b.Id == editionsOf).Select(b => (long?)b.DupGroupKey).FirstOrDefaultAsync(ct);
@@ -304,6 +292,25 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
         return similar.Length == 0
             ? found
             : await SortedAsync(scope, q.Where(b => similar.Contains(b.Id)), query, m => m.OrderBy(b => Array.IndexOf(similar, b.Id)), ct) with { Similar = true };
+    }
+
+    /// <summary>The language and format filters of the web app.</summary>
+    private static IQueryable<Book> WithFilters(IQueryable<Book> q, string? language, string? format)
+    {
+        if (!string.IsNullOrEmpty(language))
+        {
+            // "en" also finds "en-US" and "en_GB".
+            var l = language.ToLowerInvariant();
+            q = q.Where(b => b.Lang == l || EF.Functions.Like(b.Lang!, Like(l) + "-%") || EF.Functions.Like(b.Lang!, Like(l) + "\\_%"));
+        }
+
+        if (!string.IsNullOrEmpty(format))
+        {
+            var f = format.ToLowerInvariant();
+            q = q.Where(b => b.Format == f);
+        }
+
+        return q;
     }
 
     /// <summary>Hides duplicates, sorts and cuts out the page. An explicit sort wins over <paramref name="relevance"/>.</summary>
@@ -541,12 +548,13 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
     }
 
     /// <summary>Groups names by the next character after <paramref name="prefix"/> (SimpleOPDS alphabet navigation).</summary>
-    public async Task<IReadOnlyList<AlphabetGroup>> AlphabetAsync(Scope scope, AlphabetKind kind, LangCode lang, string? prefix, CancellationToken ct = default)
+    public async Task<IReadOnlyList<AlphabetGroup>> AlphabetAsync(Scope scope, AlphabetKind kind, LangCode lang, string? prefix, CancellationToken ct = default,
+        string? bookLanguage = null, string? format = null)
     {
         var p = Key(prefix);
         var len = p.Length + 1;
         var like = Like(p) + "%";
-        var visible = Visible(scope);
+        var visible = WithFilters(Visible(scope), bookLanguage, format);
         IQueryable<string> names = kind switch
         {
             AlphabetKind.Books => (scope.HideDuplicates ? PrimaryEditions(visible, scope) : visible)
