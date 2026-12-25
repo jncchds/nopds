@@ -123,9 +123,12 @@ public sealed class GoogleMail(IHttpClientFactory clients, MailStore store, Goog
             }
 
             var refresh = Text(answer, "refresh_token");
+            var account = AccountOf(Text(answer, "id_token"));
+            // Taking a token back ends every permission the account gave this client, so never for the account in use.
+            var before = store.Current;
             if (!(Text(answer, "scope") ?? "").Split(' ').Contains(SendScope))
             {
-                if (refresh is not null)
+                if (refresh is not null && account != before.GoogleAccount)
                 {
                     await RevokeAsync(refresh, timeout.Token);
                 }
@@ -133,11 +136,15 @@ public sealed class GoogleMail(IHttpClientFactory clients, MailStore store, Goog
                 return GoogleConnectResult.NoPermission;
             }
 
-            if (refresh is null || AccountOf(Text(answer, "id_token")) is not { } account
-                || !await store.ConnectGoogleAsync(attempt.ClientId, refresh, account, ct))
+            if (refresh is null || account is null || !await store.ConnectGoogleAsync(attempt.ClientId, refresh, account, ct))
             {
                 log.LogWarning("Google account not connected: the answer has no refresh token or no usable address");
                 return GoogleConnectResult.Failed;
+            }
+
+            if (before.GoogleRefreshToken is { } replaced && before.GoogleAccount != account)
+            {
+                await RevokeAsync(replaced, timeout.Token);
             }
 
             log.LogInformation("Mail is sent through a Google account now");
@@ -148,6 +155,21 @@ public sealed class GoogleMail(IHttpClientFactory clients, MailStore store, Goog
             log.LogWarning("Google account not connected: {Error}", ex.GetType().Name);
             return GoogleConnectResult.Failed;
         }
+    }
+
+    /// <summary>Saves the settings; a connection that ends with them (it belongs to one client) is taken back at Google, too.</summary>
+    public async Task<MailInputError?> SaveAsync(MailInput input, CancellationToken ct)
+    {
+        var token = store.Current.GoogleRefreshToken;
+        var error = await store.SaveAsync(input, ct);
+        if (error is null && token is not null && store.Current.GoogleRefreshToken is null)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(CallTime);
+            await RevokeAsync(token, timeout.Token);
+        }
+
+        return error;
     }
 
     /// <summary>Forgets the account, and takes the permission back at Google.</summary>

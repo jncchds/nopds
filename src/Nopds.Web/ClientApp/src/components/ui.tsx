@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { Copy, Loader2 } from 'lucide-react'
 import clsx from 'clsx'
 
 export function Spinner({ className }: { className?: string }) {
@@ -96,5 +96,36 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
       </div>
       <div className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
     </dialog>
+  )
+}
+
+export function Section({ title, children, description, id }: { id?: string; title: string; description?: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id} className="card scroll-mt-20 p-5">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {description && <p className="mt-1 mb-4 text-sm muted">{description}</p>}
+      <div className={description ? '' : 'mt-4'}>{children}</div>
+    </section>
+  )
+}
+
+/** A value to copy elsewhere. */
+export function CopyField({ value, label }: { value: string; label: string }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      <div className="flex gap-2">
+        <input className="input font-mono text-xs" readOnly value={value} onFocus={(e) => e.target.select()} />
+        <button
+          type="button"
+          className="btn-secondary shrink-0"
+          onClick={() => navigator.clipboard.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}
+        >
+          <Copy className="h-4 w-4" /> {copied ? t('common.copied') : t('common.copy')}
+        </button>
+      </div>
+    </label>
   )
 }

@@ -136,7 +136,9 @@ public class GoogleMailTests(MailFixture fixture) : MailTestBase(fixture)
         Assert.True((await GetAsync(app.Admin, Url)).GetProperty("configured").GetBoolean());
 
         await RefusedAsync(GoogleSettings(secret: null, client: "other"), "googleSecret");
+        Assert.Empty(app.Google.Revoked);
         await SaveOkAsync(GoogleSettings(client: "other"));
+        Assert.Equal([FakeGoogle.RefreshToken], app.Google.Revoked);
         var mail = await GetAsync(app.Admin, Url);
         Assert.Equal(("notConnected", "", false), (Text(mail, "googleState"), Text(mail, "googleAccount"), mail.GetProperty("configured").GetBoolean()));
 

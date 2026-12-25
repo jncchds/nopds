@@ -37,8 +37,8 @@ public static class MailEndpoints
 
         admin.MapGet("", (MailStore store) => ToDto(store.Current));
 
-        admin.MapPut("", async (MailInput input, MailStore store, CancellationToken ct) =>
-            await store.SaveAsync(input, ct) is { } error ? Refuse(error) : Results.Ok(ToDto(store.Current)));
+        admin.MapPut("", async (MailInput input, MailStore store, GoogleMail google, CancellationToken ct) =>
+            await google.SaveAsync(input, ct) is { } error ? Refuse(error) : Results.Ok(ToDto(store.Current)));
 
         // Not queued: the admin waits for the answer, for a limited time.
         admin.MapPost("/test", async (MailTest test, MailStore store, Mailer mailer, SettingsStore settings, ScopeFactory scopes, CancellationToken ct) =>
@@ -70,12 +70,14 @@ public static class MailEndpoints
             return Results.Ok(new { result.Sent, result.Failure, result.Detail });
         });
 
-        admin.MapPost("/google", (GoogleMail google, CurrentUser user, HttpContext http) =>
+        admin.MapPost("/google", (GoogleMail google, MailStore store, CurrentUser user, HttpContext http) =>
         {
             var browser = GoogleMail.NewSecret();
             if (google.Start(user.Id!.Value, browser) is not { } url)
             {
-                return Refuse(MailInputError.GoogleClient);
+                var s = store.Current;
+                return Refuse(s.GoogleClientId.Length == 0 ? MailInputError.GoogleClient
+                    : s.GoogleSecretState != PasswordState.Stored ? MailInputError.GoogleSecret : MailInputError.PublicUrl);
             }
 
             http.Response.Cookies.Append(GoogleCookie, browser, new CookieOptions
