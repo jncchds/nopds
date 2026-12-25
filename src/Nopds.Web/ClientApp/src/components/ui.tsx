@@ -87,11 +87,17 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 }
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) d.showModal()
+    if (open && !d.open) {
+      d.showModal()
+      // showModal focuses the first button, which is the one that closes.
+      const body = d.querySelector('[data-modal-body]')
+      body?.querySelector<HTMLElement>(':is(input, select, textarea, .btn-primary):not(:disabled)')?.focus()
+    }
     if (!open && d.open) d.close()
   }, [open])
   return (
@@ -103,9 +109,9 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     >
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <h2 className="font-semibold">{title}</h2>
-        <button className="btn-ghost px-2 py-1" onClick={onClose} aria-label="Close">✕</button>
+        <button className="btn-ghost px-2 py-1" onClick={onClose} aria-label={t('reader.close')}>✕</button>
       </div>
-      <div className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
+      <div data-modal-body className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
     </dialog>
   )
 }

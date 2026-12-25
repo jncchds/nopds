@@ -264,7 +264,8 @@ public class TogetherTests(FollowFixture app) : IClassFixture<FollowFixture>, IA
         {
             var text = await opds.GetStringAsync("/opds/" + feed);
             Assert.DoesNotContain($"/download/{book}/", text);
-            Assert.DoesNotContain($"/{book}\"", text);
+            Assert.DoesNotContain($"/book/{book}\"", text);
+            Assert.DoesNotContain($"/cover/{book}\"", text);
         }
     }
 
