@@ -52,7 +52,7 @@ internal sealed record StoredMailSettings
 
     public bool GoogleExpired { get; init; }
 
-    /// <summary>Where browsers reach the library, e.g. https://books.example.org. Google sends the admin back there.</summary>
+    /// <summary>Where browsers reach the library, e.g. https://books.example.org. For the links in mails, and Google sends the admin back there.</summary>
     public string PublicUrl { get; init; } = "";
 }
 

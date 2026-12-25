@@ -59,7 +59,11 @@ public sealed record MailResult(MailFailure? Failure = null, string? Detail = nu
 /// <summary>An attachment; the content is read while sending, so large files are not kept in memory. The caller closes the stream.</summary>
 public sealed record MailFile(string Name, string MediaType, Stream Content);
 
-public sealed record OutgoingMail(string To, string Subject, string Text, MailFile? File = null);
+public sealed record OutgoingMail(string To, string Subject, string Text, MailFile? File = null)
+{
+    /// <summary>For mail that comes again and again: the address that ends it with a POST, without asking.</summary>
+    public string? Unsubscribe { get; init; }
+}
 
 /// <summary>How long to wait for a mail server.</summary>
 public sealed record MailTimeouts
@@ -221,7 +225,7 @@ public sealed class Mailer(MailStore store, SettingsStore settings, GoogleMail g
             };
         }
 
-        return new MimeMessage
+        var message = new MimeMessage
         {
             // The default would show the name of this machine.
             MessageId = MimeUtils.GenerateMessageId(current.SenderAddress[(current.SenderAddress.IndexOf('@') + 1)..]),
@@ -230,6 +234,15 @@ public sealed class Mailer(MailStore store, SettingsStore settings, GoogleMail g
             Subject = MailAddresses.HeaderText(mail.Subject, 200),
             Body = body,
         };
+        if (mail.Unsubscribe is { } unsubscribe)
+        {
+            // RFC 8058; and no answers from machines, please (RFC 3834).
+            message.Headers.Add(HeaderId.ListUnsubscribe, $"<{unsubscribe}>");
+            message.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+            message.Headers.Add("Auto-Submitted", "auto-generated");
+        }
+
+        return message;
     }
 
     /// <summary>The largest file for a mail of <paramref name="mailSize"/> bytes: 57 bytes become a line of 78, and headers and text need room.</summary>

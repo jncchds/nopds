@@ -15,7 +15,7 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
 {
     // ------------------------------------------------------------------ scoping
 
-    private IQueryable<Book> Visible(Scope scope)
+    internal IQueryable<Book> Visible(Scope scope)
     {
         var q = db.Books.AsNoTracking().Where(b => b.DeletedAt == null);
         if (scope.AllowedLibraries is { } allowed)
@@ -274,6 +274,11 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
             q = q.Where(b => db.ShelfBooks.Any(x => x.ShelfId == shelfId && x.BookId == b.Id && x.Shelf!.UserId == reader));
         }
 
+        if (query.News)
+        {
+            q = q.Where(b => db.FollowNews.Any(n => n.UserId == reader && n.BookId == b.Id));
+        }
+
         var key = Key(query.Text);
         if (key.Length == 0)
         {
@@ -339,6 +344,11 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
         if (query.ShelfOf is { } userId)
         {
             ordered = q.OrderByDescending(b => db.ReadingStates.Where(r => r.UserId == userId && r.BookId == b.Id).Select(r => r.LastOpenedAt).First());
+        }
+        else if (query.Sort == BookSort.Shelf && query.News)
+        {
+            var reader = scope.UserId;
+            ordered = q.OrderByDescending(b => db.FollowNews.Where(n => n.UserId == reader && n.BookId == b.Id).Max(n => n.Id));
         }
         else if (query.Sort == BookSort.Shelf && query.OnShelf is { } shelfId)
         {

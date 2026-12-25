@@ -181,6 +181,8 @@ public sealed class OpdsCatalog(
     private static readonly (string Segment, ReadingStatus Status)[] Statuses =
         [("want", ReadingStatus.WantToRead), ("reading", ReadingStatus.Reading), ("finished", ReadingStatus.Finished)];
 
+    private const string Following = "following";
+
     private async Task<Feed?> ShelvesAsync(CancellationToken ct)
     {
         if (await catalog.ShelvesAsync(Scope(), covers: false, ct: ct) is not { } lists)
@@ -196,6 +198,7 @@ public sealed class OpdsCatalog(
             f.Entries.Add(Nav("shelves:" + segment, L.Get(Lang, "status." + segment), R.Url("shelves/" + segment), L.Format(Lang, "books.count", count), count, acquisition: true));
         }
 
+        f.Entries.Add(Nav("shelves:" + Following, L.Get(Lang, "following"), R.Url("shelves/" + Following), acquisition: true));
         foreach (var s in lists.Shelves)
         {
             f.Entries.Add(Nav("shelves:" + s.Id, s.Name, R.Url($"shelves/{s.Id}"), L.Format(Lang, "books.count", s.Books), s.Books, acquisition: true));
@@ -215,6 +218,11 @@ public sealed class OpdsCatalog(
         if (status != ReadingStatus.None)
         {
             return await BooksFeedAsync("shelves/" + segment, L.Get(Lang, "status." + segment), new BookQuery { Status = status, Sort = BookSort.Shelf }, ct);
+        }
+
+        if (segment == Following)
+        {
+            return await BooksFeedAsync("shelves/" + segment, L.Get(Lang, "following"), new BookQuery { News = true, Sort = BookSort.Shelf }, ct);
         }
 
         return R.Long(1) is { } id && await catalog.ShelfNameAsync(Scope(), id, ct) is { } name

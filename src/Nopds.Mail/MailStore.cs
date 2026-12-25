@@ -127,8 +127,12 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
     /// (https://developers.google.com/identity/protocols/oauth2/web-server, redirect URI validation rules).
     /// </summary>
     internal static bool IsPublicUrl(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.GetLeftPart(UriPartial.Authority).Equals(url, StringComparison.OrdinalIgnoreCase) && uri.UserInfo.Length == 0
-        && (uri.IsLoopback ? uri.Scheme is "http" or "https" : uri.Scheme == "https" && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.'));
+        IsOrigin(url) && new Uri(url) is var uri && (uri.IsLoopback ? uri.Scheme is "http" or "https" : uri.Scheme == "https" && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.'));
+
+    /// <summary>For the links in mails any address will do that browsers open, also one in the home network.</summary>
+    internal static bool IsOrigin(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0
+        && uri.GetLeftPart(UriPartial.Authority).Equals(url, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Settings to try out without saving them; the same rules protect the stored password.</summary>
     public async Task<(MailSettings? Settings, MailInputError? Error)> PreviewAsync(MailInput input, CancellationToken ct = default)
@@ -188,7 +192,7 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
             return (null, MailInputError.GoogleClient);
         }
 
-        if (publicUrl.Length > 0 ? !IsPublicUrl(publicUrl) : google)
+        if (publicUrl.Length > 0 ? !(input.Provider == MailProvider.Google ? IsPublicUrl(publicUrl) : IsOrigin(publicUrl)) : google)
         {
             return (null, MailInputError.PublicUrl);
         }

@@ -78,6 +78,9 @@ builder.Services.AddNopdsScanner();
 builder.Services.AddNopdsMail();
 builder.Services.AddNopdsTelegram();
 builder.Services.AddSingleton<IScanObserver, ScanHubObserver>();
+builder.Services.AddSingleton(new FollowTimes());
+builder.Services.AddSingleton<FollowWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<FollowWorker>());
 builder.Services.AddSingleton(sp => new CoverService(nopds.CacheDir, sp.GetRequiredService<BookParsers>()));
 builder.Services.AddSingleton(_ => new CustomCovers(nopds.DataDir));
 builder.Services.AddSingleton(sp => new ConversionService(nopds.CacheDir, sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ILogger<ConversionService>>(),
@@ -195,6 +198,7 @@ api.MapUploadEndpoints(nopds.UploadMaxMegabytes);
 api.MapBookEditEndpoints();
 api.MapAdminEndpoints();
 api.MapMailEndpoints();
+api.MapFollowEndpoints();
 app.MapHub<ScanHub>("/hubs/scan");
 app.MapOpds();
 app.MapKosync();
