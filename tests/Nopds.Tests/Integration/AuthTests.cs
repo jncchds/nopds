@@ -37,6 +37,19 @@ public class AuthTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Many_page_loads_in_a_minute_keep_the_session()
+    {
+        var client = app.Factory.CreateClient(new() { HandleCookies = false });
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "10.77.0.1");
+        var res = await client.PostAsJsonAsync("/api/v1/auth/login", new { userName = AppFixture.AdminUser, password = AppFixture.AdminPassword });
+        for (var i = 0; i < 30; i++)
+        {
+            res = await Refresh(client, Cookie(res));
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Kosync_round_trip()
     {
         var admin = await app.AdminClientAsync();

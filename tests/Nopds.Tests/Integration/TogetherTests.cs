@@ -129,11 +129,13 @@ public class TogetherTests(FollowFixture app) : IClassFixture<FollowFixture>, IA
         var shelf = await FillAsync(user, book);
 
         await PutAsync(app.Admin, $"/api/v1/admin/users/{user.Id}", new { allLibraries = false, allowedLibraryIds = new[] { kept.Id } });
+        user = await AgainAsync(user);
         await app.RoundAsync();
         await AssertNothingAsync(user, book, shelf, "lost");
         Assert.Equal(["kept"], await TitlesAsync(user.Web, ""));
 
         await PutAsync(app.Admin, $"/api/v1/admin/users/{user.Id}", new { allLibraries = true });
+        user = await AgainAsync(user);
         await AssertEverythingAsync(user, book, shelf);
         Assert.Equal(1, await user.CountAsync());
     }
@@ -247,7 +249,7 @@ public class TogetherTests(FollowFixture app) : IClassFixture<FollowFixture>, IA
         Assert.Equal(0, shelves.GetProperty("statuses").GetProperty("reading").GetProperty("books").GetInt32());
         Assert.Equal(0, shelves.GetProperty("history").GetProperty("books").GetInt32());
         Assert.Equal(0, Assert.Single(shelves.GetProperty("shelves").EnumerateArray()).GetProperty("books").GetInt32());
-        Assert.DoesNotContain($"\"id\":{book},", shelves.GetRawText());
+        Assert.All(shelves.GetProperty("shelves").EnumerateArray(), s => Assert.Equal(0, s.GetProperty("covers").GetArrayLength()));
         Assert.Equal(0, (await JsonAsync(user.Web, "/api/v1/shelf")).GetProperty("items").GetArrayLength());
         Assert.Equal(0, await user.CountAsync());
         foreach (var names in new[] { "authors", "series" })
@@ -263,6 +265,9 @@ public class TogetherTests(FollowFixture app) : IClassFixture<FollowFixture>, IA
             Assert.DoesNotContain($"/{book}\"", text);
         }
     }
+
+    /// <summary>Access tokens carry the libraries for up to 15 minutes; the next one has the new ones.</summary>
+    private async Task<TestUser> AgainAsync(TestUser user) => user with { Web = await app.SignInAsync(user.Name) };
 
     private static HttpClient Opds(TestUser user)
     {
