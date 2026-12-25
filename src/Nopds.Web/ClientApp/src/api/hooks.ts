@@ -16,6 +16,7 @@ import type {
   LibraryInfo,
   NamedCount,
   Page,
+  ReadingStatus,
   SiteConfig,
   Stats,
   TextMatch,
@@ -49,6 +50,10 @@ export interface BookFilter {
   sort?: BookSort
   dupes?: boolean
   shelf?: boolean
+  status?: ReadingStatus
+  onShelf?: number
+  /** Instead of the library chosen in the sidebar; undefined for all of them. */
+  library?: number
   /** Ask for the number of books found; comes with the first page. */
   total?: boolean
 }

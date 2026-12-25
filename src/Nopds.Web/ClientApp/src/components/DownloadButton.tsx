@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { ChevronDown, Download } from 'lucide-react'
 import type { BookSummary } from '../api/types'
 import { useConfig } from '../api/hooks'
 import { useAuth, useMediaBase } from '../auth/AuthContext'
+import { useDismiss } from '../hooks/useDismiss'
 import { DEFAULT_FORMAT } from '../hooks/useDownloadFormats'
 
 /** Formats that are already compressed; mirrors NoZipFormats in OpdsCatalog. */
@@ -45,21 +46,7 @@ export function DownloadButton({ book, targets, compact }: { book: BookSummary; 
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  useDismiss(ref, open, useCallback(() => setOpen(false), []))
 
   const hint = (o: Option) => (o.kind === 'converted' ? t('download.converted') : o.kind === 'zip' ? t('download.zipped') : t('download.original'))
   const size = compact ? 'px-2.5' : ''

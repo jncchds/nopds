@@ -35,7 +35,7 @@
     "menu": "Menu",
     "series": "Serie",
     "settings": "Ustawienia",
-    "shelf": "Moja półka",
+    "shelf": "Moje półki",
     "skip": "Przejdź do treści",
     "upload": "Prześlij"
   },
@@ -86,7 +86,9 @@
   },
   "sort": {
     "added": "Najnowsze",
-    "title": "Według tytułu"
+    "title": "Według tytułu",
+    "label": "Sortowanie",
+    "latest": "Od ostatnich"
   },
   "alphabet": {
     "all": "Wszystkie",
@@ -98,7 +100,6 @@
     "other": "Inne"
   },
   "book": {
-    "addShelf": "Na półkę",
     "added": "Dodano",
     "annotation": "Opis",
     "convert": "Pobierz jako {{format}}",
@@ -111,7 +112,6 @@
     "format": "Format",
     "language": "Język",
     "read": "Czytaj",
-    "removeShelf": "Usuń z półki",
     "size": "Rozmiar",
     "unknownAuthor": "Nieznany autor",
     "uploadedBy": "Przesłane przez"
@@ -175,9 +175,57 @@
     "root": "Biblioteka"
   },
   "shelf": {
-    "clear": "Wyczyść półkę",
-    "confirmClear": "Usunąć wszystkie książki z półki? Postęp czytania zostanie utracony.",
-    "empty": "Tu pojawią się pobrane i czytane książki."
+    "clear": "Wyczyść historię",
+    "confirmClear": "Usunąć wszystkie książki z historii? Zapisane miejsca czytania przepadną. Plany, przeczytane książki i półki zostaną.",
+    "confirmRemove": "Usunąć tę książkę z historii? Zapisane miejsce czytania przepadnie.",
+    "empty": "Tu pojawią się książki pobrane lub czytane.",
+    "hint": "Otwarte i pobrane",
+    "remove": "Usuń z historii",
+    "title": "Historia"
+  },
+  "shelves": {
+    "actions": "Działania na półce „{{name}}”",
+    "add": "Dodaj",
+    "confirmDelete": "Usunąć półkę „{{name}}”? Książki zostaną w bibliotece.",
+    "create": "Nowa półka",
+    "delete": "Usuń półkę",
+    "empty": "Pusto",
+    "emptyHint": "Ta półka jest pusta. Dodawaj książki z ich strony lub karty.",
+    "errors": {
+      "nameInvalid": "Podaj nazwę do 100 znaków.",
+      "nameTaken": "Masz już półkę o tej nazwie.",
+      "shelfFull": "Półka jest pełna: mieści do 5000 książek.",
+      "tooManyShelves": "Możesz mieć do 100 półek."
+    },
+    "label": "Półki",
+    "moveDown": "Przesuń niżej",
+    "moveUp": "Przesuń wyżej",
+    "name": "Nazwa",
+    "new": "Nowa półka…",
+    "no": {
+      "finished": "Tu pojawią się przeczytane książki.",
+      "reading": "Tu pojawią się czytane książki.",
+      "wantToRead": "Oznacz książkę jako „Chcę przeczytać”, a pojawi się tutaj."
+    },
+    "noneYet": "Nie masz jeszcze półek. Utwórz je tutaj lub przy książce.",
+    "own": "Twoje półki",
+    "private": "Półki i statusy widzisz tylko ty.",
+    "rename": "Zmień nazwę",
+    "select": "Zaznacz",
+    "selectAll": "Zaznacz wszystkie widoczne",
+    "takeOff": "Usuń z półki",
+    "selected_one": "Zaznaczono: {{count}}",
+    "selected_few": "Zaznaczono: {{count}}",
+    "selected_many": "Zaznaczono: {{count}}",
+    "selected_other": "Zaznaczono: {{count}}"
+  },
+  "status": {
+    "control": "Status i półki",
+    "finished": "Przeczytane",
+    "label": "Status",
+    "none": "Bez statusu",
+    "reading": "Czytam",
+    "wantToRead": "Chcę przeczytać"
   },
   "reader": {
     "darkPages": "Ciemne strony",

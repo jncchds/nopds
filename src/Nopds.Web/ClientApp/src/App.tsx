@@ -18,6 +18,8 @@ const Search = lazy(() => import('./pages/Search'))
 const BookPage = lazy(() => import('./pages/BookPage'))
 const EditBook = lazy(() => import('./pages/EditBook'))
 const Shelf = lazy(() => import('./pages/Shelf'))
+const Shelves = lazy(() => import('./pages/Shelves'))
+const ShelfPage = lazy(() => import('./pages/ShelfPage'))
 const Upload = lazy(() => import('./pages/Upload'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Reader = lazy(() => import('./pages/Reader'))
@@ -66,6 +68,8 @@ export default function App() {
           <Route path="book/:id" element={<BookPage />} />
           <Route path="book/:id/edit" element={<Guard user><EditBook /></Guard>} />
           <Route path="shelf" element={<Guard user><Shelf /></Guard>} />
+          <Route path="shelves" element={<Guard user><Shelves /></Guard>} />
+          <Route path="shelves/:id" element={<Guard user><ShelfPage /></Guard>} />
           <Route path="upload" element={<Guard user><Upload /></Guard>} />
           <Route path="settings" element={<Guard user><Settings /></Guard>} />
           <Route path="admin" element={<Guard admin><AdminLayout /></Guard>}>
