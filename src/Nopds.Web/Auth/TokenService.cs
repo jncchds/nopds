@@ -41,7 +41,13 @@ public sealed class TokenService(NopdsDbContext db, SigningKeyProvider key, IOpt
         return new IssuedTokens(access, accessExpires, refresh, entity.ExpiresAt);
     }
 
-    /// <summary>Rotates a refresh token. Reuse of a revoked token revokes the whole token family of that user.</summary>
+    /// <summary>
+    /// How long a rotated token still works. A page that is reloaded or closed while it refreshes never gets the new cookie,
+    /// and tabs opened together send the same one; neither is theft.
+    /// </summary>
+    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
+
+    /// <summary>Rotates a refresh token. Reuse of a revoked token, except within <see cref="Grace"/>, revokes all tokens of that user.</summary>
     public async Task<(AppUser User, IssuedTokens Tokens)?> RefreshAsync(string refreshToken, string? userAgent, CancellationToken ct)
     {
         var hash = Hash(refreshToken);
@@ -52,7 +58,12 @@ public sealed class TokenService(NopdsDbContext db, SigningKeyProvider key, IOpt
             return null;
         }
 
-        if (stored.RevokedAt is not null)
+        if (stored.RevokedAt > now - Grace && await LatestAsync(stored, ct) is { } latest)
+        {
+            // Goes on from the newest token of the session, so there is still only one that works.
+            stored = latest;
+        }
+        else if (stored.RevokedAt is not null)
         {
             await db.RefreshTokens.Where(t => t.UserId == stored.UserId && t.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
@@ -78,6 +89,22 @@ public sealed class TokenService(NopdsDbContext db, SigningKeyProvider key, IOpt
 
         var access = CreateAccessToken(user, out var accessExpires);
         return (user, new IssuedTokens(access, accessExpires, refresh, entity.ExpiresAt));
+    }
+
+    /// <summary>The token that a rotated one led to; null when the session has ended.</summary>
+    private async Task<RefreshToken?> LatestAsync(RefreshToken token, CancellationToken ct)
+    {
+        for (var i = 0; i < 20 && token.ReplacedByHash is { } next; i++)
+        {
+            if (await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == next, ct) is not { } found)
+            {
+                return null;
+            }
+
+            token = found;
+        }
+
+        return token.RevokedAt is null ? token : null;
     }
 
     public async Task RevokeAsync(string refreshToken, CancellationToken ct)

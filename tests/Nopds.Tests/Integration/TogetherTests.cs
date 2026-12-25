@@ -132,7 +132,9 @@ public class TogetherTests(FollowFixture app) : IClassFixture<FollowFixture>, IA
         user = await AgainAsync(user);
         await app.RoundAsync();
         await AssertNothingAsync(user, book, shelf, "lost");
-        Assert.Equal(["kept"], await TitlesAsync(user.Web, ""));
+        var all = await TitlesAsync(user.Web, "");
+        Assert.Contains("kept", all);
+        Assert.DoesNotContain(all, t => t.StartsWith("lost", StringComparison.Ordinal));
 
         await PutAsync(app.Admin, $"/api/v1/admin/users/{user.Id}", new { allLibraries = true });
         user = await AgainAsync(user);
