@@ -1,0 +1,16 @@
+---
+name: improvements-orchestration
+description: "NOPDS improvements series (T1-T9, v0.1.6): orchestrator ids, user decisions, progress of tasks"
+metadata:
+  type: feedback
+---
+
+Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch `improvements` (worktree `.claude/worktrees/v0.2-series`), draft PR #2 to main; never merge it.
+
+**User's decisions (2026-12-25):** build everything on the improvement list; Send to Kindle is available only when mail settings are filled in.
+**Why:** the user asked to "orchestrate this dev and do everything".
+**How to apply:** one worker per task, in the order of plan.md; briefs written when each task starts. Related: [[nopds-versioning]], [[run-mjs-output-condenser]]
+
+## Progress
+- 2026-12-25: plan, common.md and T1 brief pushed; draft PR #2 opened.
+- 2026-12-25: T1 started, branch task/01-reading-fixes.
