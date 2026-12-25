@@ -125,8 +125,11 @@
     "empty": "Books you download or read appear here."
   },
   "reader": {
+    "goThere": "Go there",
     "larger": "Larger text",
+    "movedOn": "This book was last read elsewhere, at {{percent}}%.",
     "smaller": "Smaller text",
+    "stayHere": "Stay here",
     "toc": "Contents"
   },
   "pwa": {

@@ -1,5 +1,15 @@
 # Release Notes
 
+## v0.1.6 — 2026-12-25
+
+- feat: reading progress moves both ways between the web reader and KOReader — the newest position wins, a book last read in KOReader opens at that place on the web, and EPUBs read on the web offer their exact place to KOReader
+- fix: opening a book no longer overwrites its progress; only turning pages does
+- fix: the last page turn is kept when the reader, tab or browser closes right after it
+- feat: a reader tab left open does not overwrite newer progress from another device; it asks whether to go there or stay
+- fix: arrow keys, Page Up/Down and space turn pages after a click in the book's text
+- fix: progress and KOReader sync only touch books the user can see; copies of one file stay in step
+- chore: .NET packages updated to 10.0.16 (security fixes); tests run on GitHub for branches and pull requests
+
 ## v0.1.5 — 2026-10-16
 
 - feat: upload books through the Telegram bot — linked users send a book file in a private chat and it lands in the upload library with the same checks as web uploads (accepted types, size limit, owner recorded before the file is visible); the reply offers a button to make the book private or public again

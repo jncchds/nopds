@@ -78,6 +78,16 @@ Mount more folders (read-only) in `docker-compose.yml` to add more libraries.
 
 Any OPDS 1.2 client should work (KOReader, Moon+ Reader, FBReader, Librera, …); OPDS 2.0 is supported by newer apps such as Thorium and Readest.
 
+### Progress between the web reader and KOReader
+
+The newest position wins, on whichever device it was made. KOReader finds a book by its file, so sync works for the
+original file downloaded from this server, with KOReader's document matching set to **Binary**.
+
+- From KOReader to the web: every format the web reader opens. EPUBs open at the same paragraph, other formats at the same percentage.
+- From the web to KOReader: EPUB only, because KOReader needs an exact place it can find in its own copy. In other formats, and in
+  EPUBs with broken markup, web progress stays on the web.
+- Converted downloads are different files, so KOReader progress in them is not linked to the book.
+
 ## Configuration
 
 Host settings come from `appsettings.json` or environment variables (`__` separates sections):

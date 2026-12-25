@@ -129,8 +129,11 @@
     "empty": "Tu pojawią się pobrane i czytane książki."
   },
   "reader": {
+    "goThere": "Przejdź tam",
     "larger": "Większy tekst",
+    "movedOn": "Ostatnio czytano tę książkę gdzie indziej, na {{percent}}%.",
     "smaller": "Mniejszy tekst",
+    "stayHere": "Zostań tutaj",
     "toc": "Spis treści"
   },
   "pwa": {

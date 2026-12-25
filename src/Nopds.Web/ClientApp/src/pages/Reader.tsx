@@ -1,30 +1,67 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronLeft, ChevronRight, List, Minus, Plus } from 'lucide-react'
-import { api, apiBlob } from '../api/client'
+import { api, ApiError, apiBlob } from '../api/client'
 import { useBook, useConfig } from '../api/hooks'
 import type { Progress } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { ErrorBox, Spinner } from '../components/ui'
 import { readerSource } from '../lib/format'
+import { parseKoreaderPosition, resolveKoreaderPosition, toKoreaderPosition } from '../lib/koreaderPosition'
+import { ProgressSaver } from '../lib/progressSaver'
+import { pageTurn } from '../lib/readerKeys'
 
 interface TocItem { label: string; href: string; subitems?: TocItem[] }
 interface FoliateView extends HTMLElement {
   open(book: File | Blob): Promise<void>
   init(opts: { lastLocation?: string; showTextStart?: boolean }): Promise<void>
-  goTo(target: string): Promise<void>
+  /** Resolves to undefined when the target cannot be shown. */
+  goTo(target: string): Promise<unknown>
+  goToFraction(fraction: number): Promise<void>
+  getCFI(index: number, range?: Range): string
+  lastLocation?: { fraction?: number; cfi: string; range?: Range | null; tocItem?: { label: string } }
   goLeft(): Promise<void>
   goRight(): Promise<void>
-  book: { toc?: TocItem[]; dir?: string }
+  book: { toc?: TocItem[]; dir?: string; sections: { createDocument?: () => Promise<Document> }[] }
   renderer: HTMLElement & { setStyles(css: string): void }
 }
 
+interface Relocation { reason?: string; index: number; range?: Range | null }
+
 const FONT_SIZES = [85, 100, 115, 130, 150]
+
+/** Shows a saved position: the exact place when it can be found, else the percentage, else the start of the text. */
+async function showPosition(v: FoliateView, p: Progress | undefined) {
+  const before = v.lastLocation
+  const target = p?.location ?? (await koreaderCfi(v, p?.koreaderPosition))
+  if (target && (await v.goTo(target)) && v.lastLocation !== before) return
+  if (p && p.progress > 0) {
+    try {
+      return await v.goToFraction(p.progress)
+    } catch {
+      // Not every format can be divided this way.
+    }
+  }
+  await v.init({ showTextStart: true })
+}
+
+async function koreaderCfi(v: FoliateView, position: string | undefined): Promise<string | undefined> {
+  const parsed = parseKoreaderPosition(position)
+  if (!parsed) return undefined
+  try {
+    const doc = await v.book.sections[parsed.index]?.createDocument?.()
+    const range = doc && resolveKoreaderPosition(doc, parsed)
+    return range && v.getCFI(parsed.index, range)
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * In-browser reader based on foliate-js (EPUB, FB2, MOBI/AZW3, CBZ natively; DOCX, ODT, RTF, TXT, ...
- * through the server's EPUB conversion). Position is saved per user.
+ * through the server's EPUB conversion). Position is saved per user and shared with KOReader (EPUB).
  */
 export default function Reader() {
   const { id } = useParams()
@@ -42,7 +79,11 @@ export default function Reader() {
   const [tocOpen, setTocOpen] = useState(false)
   const [chapter, setChapter] = useState('')
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem('nopds.reader.font') ?? 100))
-  const saveTimer = useRef<number | undefined>(undefined)
+  const qc = useQueryClient()
+  const saver = useRef<ProgressSaver | null>(null)
+  /** The app itself is moving the book to a saved position; such moves are not saved. */
+  const restoring = useRef(false)
+  const [elsewhere, setElsewhere] = useState<Progress | null>(null)
 
   const applyStyles = useCallback(() => {
     const dark = document.documentElement.classList.contains('dark')
@@ -52,6 +93,13 @@ export default function Reader() {
       ${dark ? 'a { color: #eaaf5c !important; }' : ''}
     `)
   }, [fontSize])
+
+  const onKey = useCallback((e: KeyboardEvent) => {
+    const turn = pageTurn(e)
+    if (!turn || !view.current) return
+    e.preventDefault()
+    void (turn === 'left' ? view.current.goLeft() : view.current.goRight())
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -73,19 +121,43 @@ export default function Reader() {
         container.replaceChildren(v)
         view.current = v
         await v.open(file)
-        v.addEventListener('relocate', ((e: CustomEvent) => {
-          const d = e.detail as { fraction: number; cfi: string; tocItem?: { label: string } }
-          setFraction(d.fraction ?? 0)
-          setChapter(d.tocItem?.label ?? '')
-          if (!user) return
-          window.clearTimeout(saveTimer.current)
-          saveTimer.current = window.setTimeout(() => {
-            api(`/progress/${bookId}`, { method: 'PUT', json: { location: d.cfi, progress: d.fraction, finished: d.fraction > 0.995 } }).catch(() => {})
-          }, 1500)
+        if (cancelled) return
+        const save = user && new ProgressSaver({
+          base: progress?.updatedAt,
+          send: async (json, closing) => {
+            try {
+              return { saved: true, current: await api<Progress>(`/progress/${bookId}`, { method: 'PUT', json, keepalive: closing }) }
+            } catch (e) {
+              if (!(e instanceof ApiError)) throw e
+              if (e.status === 409) return { saved: false, current: e.body as Progress }
+              throw Object.assign(e, { retry: e.status >= 500 })
+            }
+          },
+          onConflict: setElsewhere,
+        })
+        saver.current = save
+        const syncsWithKoreader = !converted && ['epub', 'kepub'].includes(format.toLowerCase())
+        v.renderer.addEventListener('relocate', ((e: CustomEvent<Relocation>) => {
+          const at = v.lastLocation
+          if (!at) return
+          const progress = at.fraction ?? 0
+          setFraction(progress)
+          setChapter(at.tocItem?.label ?? '')
+          // 'anchor' is the same place in a new layout (window or font size).
+          if (!save || restoring.current || e.detail.reason === 'anchor') return
+          save.moved({
+            location: at.cfi,
+            progress,
+            finished: progress > 0.995,
+            koreaderPosition: syncsWithKoreader ? toKoreaderPosition(e.detail.index, e.detail.range) : undefined,
+          })
         }) as EventListener)
+        v.addEventListener('load', ((e: CustomEvent<{ doc: Document }>) => e.detail.doc.addEventListener('keydown', onKey)) as EventListener)
         setToc(v.book.toc ?? [])
         applyStyles()
-        await v.init({ lastLocation: progress?.location, showTextStart: !progress?.location })
+        restoring.current = true
+        await showPosition(v, progress)
+        restoring.current = false
         setLoading(false)
       } catch (e) {
         if (!cancelled) {
@@ -96,7 +168,10 @@ export default function Reader() {
     })()
     return () => {
       cancelled = true
-      window.clearTimeout(saveTimer.current)
+      const closing = saver.current?.flush(true)
+      saver.current = null
+      setElsewhere(null)
+      void closing?.then(() => qc.invalidateQueries({ queryKey: ['shelf'] }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, book.data?.book.fileName, config.data])
@@ -107,13 +182,36 @@ export default function Reader() {
   }, [applyStyles, fontSize])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') view.current?.goLeft()
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') view.current?.goRight()
-    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [onKey])
+
+  // The tab may never come back once hidden, and closing it does not unmount the page.
+  useEffect(() => {
+    const flush = () => void saver.current?.flush(true)
+    const onVisibility = () => document.visibilityState === 'hidden' && flush()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', flush)
+    }
   }, [])
+
+  const goElsewhere = async () => {
+    const v = view.current
+    if (!v || !elsewhere) return
+    saver.current?.accept()
+    setElsewhere(null)
+    restoring.current = true
+    await showPosition(v, elsewhere)
+    restoring.current = false
+  }
+
+  const stayHere = () => {
+    void saver.current?.keep()
+    setElsewhere(null)
+  }
 
   const size = (delta: number) => {
     const i = FONT_SIZES.indexOf(fontSize)
@@ -155,6 +253,15 @@ export default function Reader() {
         {error != null && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <ErrorBox error={error} />
+          </div>
+        )}
+        {elsewhere && (
+          <div className="absolute right-4 bottom-4 left-4 z-10 mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 card p-3 text-sm" role="status">
+            <span>{t('reader.movedOn', { percent: Math.round(elsewhere.progress * 100) })}</span>
+            <div className="flex gap-2">
+              <button className="btn-ghost" onClick={stayHere}>{t('reader.stayHere')}</button>
+              <button className="btn-primary" onClick={goElsewhere}>{t('reader.goThere')}</button>
+            </div>
           </div>
         )}
         {tocOpen && (

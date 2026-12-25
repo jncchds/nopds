@@ -1,5 +1,6 @@
 using Nopds.Domain.Text;
 using Nopds.Infrastructure.Browse;
+using Nopds.Infrastructure.Identity;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
 using Nopds.Web.Auth;
@@ -28,4 +29,14 @@ public sealed class ScopeFactory(CurrentUser user, SettingsStore settings, Uploa
         Language,
         user.Id,
         user.IsAdmin);
+
+    /// <summary>What <paramref name="account"/> may see, for clients that sign in without a principal (KOReader sync).</summary>
+    public Scope For(AppUser account) => new(
+        account.IsAdmin ? null : uploads.Extend(account.AllowedLibraryIds),
+        null,
+        HideDuplicates: false,
+        settings.Current.PreferredFormats,
+        Language,
+        account.Id,
+        account.IsAdmin);
 }

@@ -111,7 +111,8 @@ export interface User {
 export interface AuthResponse { accessToken: string; expiresAt: string; user: User }
 
 export interface ShelfItem { book: BookSummary; progress: number; finished: boolean; lastOpenedAt: string }
-export interface Progress { bookId: number; location?: string; progress: number; finished: boolean; lastOpenedAt: string }
+/** Newest reading position: `location` when it came from the web reader, `koreaderPosition` when from KOReader. */
+export interface Progress { bookId: number; location?: string; koreaderPosition?: string; progress: number; finished: boolean; updatedAt?: string }
 
 // ---- admin
 export interface LibraryDto {

@@ -125,8 +125,11 @@
     "empty": "Hier erscheinen Bücher, die du herunterlädst oder liest."
   },
   "reader": {
+    "goThere": "Dorthin",
     "larger": "Größere Schrift",
+    "movedOn": "Dieses Buch wurde zuletzt anderswo gelesen, bei {{percent}} %.",
     "smaller": "Kleinere Schrift",
+    "stayHere": "Hier bleiben",
     "toc": "Inhalt"
   },
   "pwa": {
