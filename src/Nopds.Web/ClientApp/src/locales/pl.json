@@ -650,7 +650,11 @@
     "none": "Nikogo jeszcze nie obserwujesz. Otwórz autora lub serię i wybierz „Obserwuj”.",
     "noBooks": "Teraz nie ma książek. Dowiesz się, gdy jakaś się pojawi.",
     "told": "Nowe książki są na tej stronie. Możesz też dostawać je",
-    "toldLink": "przez Telegram lub pocztą"
+    "by": {
+      "both": "przez Telegram lub pocztą",
+      "telegram": "przez Telegram",
+      "mail": "pocztą"
+    }
   },
   "notices": {
     "title": "Nowe książki z obserwowanych",

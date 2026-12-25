@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { BookSummary, Follow, FollowKind, Page, UnseenNews } from '../api/types'
+import type { BookSummary, Follow, FollowKind, Notices, Page, UnseenNews, User } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { isPersonalList } from '../lib/cachedBooks'
 
@@ -31,6 +31,15 @@ export function useLatestNews(enabled: boolean) {
     queryFn: () => api<Page<BookSummary>>('/books', { query: { news: true, sort: 'shelf', pageSize: 6 } }),
     enabled,
   })
+}
+
+/** The Telegram account can be linked and unlinked while the settings are open. */
+export const noticesKey = (user: User | null | undefined) => ['notices', user?.id, user?.telegramLinked]
+
+/** How the user is told about new books. */
+export function useNotices() {
+  const { user } = useAuth()
+  return useQuery({ queryKey: noticesKey(user), queryFn: () => api<Notices>('/me/notices'), enabled: !!user, staleTime: 0 })
 }
 
 /** Follows with `target`, ends a follow with `id`. */

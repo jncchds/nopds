@@ -8,9 +8,9 @@ import type { UnseenNews } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { InfiniteBooks } from '../components/InfiniteBooks'
 import { Empty, ErrorBox, Loading, PageTitle } from '../components/ui'
-import { useFollowChange, useFollows, useUnseen } from '../hooks/useFollows'
+import { useFollowChange, useFollows, useNotices, useUnseen } from '../hooks/useFollows'
 import { isPersonalList } from '../lib/cachedBooks'
-import { afterSeen, withFresh } from '../lib/follows'
+import { afterSeen, noticeWays, withFresh } from '../lib/follows'
 import { displayName } from '../lib/format'
 
 /** New books of the authors and series the user follows, and the list of those. */
@@ -75,6 +75,7 @@ function Follows() {
   const { t } = useTranslation()
   const follows = useFollows().data ?? []
   const change = useFollowChange()
+  const ways = noticeWays(useNotices().data)
   if (follows.length === 0) return <Empty>{t('follows.none')}</Empty>
   return (
     <>
@@ -106,7 +107,7 @@ function Follows() {
           )
         })}
       </ul>
-      <p className="mt-4 text-sm muted">{t('follows.told')} <Link to="/settings#notices" className="link">{t('follows.toldLink')}</Link></p>
+      {ways && <p className="mt-4 text-sm muted">{t('follows.told')} <Link to="/settings#notices" className="link">{t(`follows.by.${ways}`)}</Link></p>}
     </>
   )
 }

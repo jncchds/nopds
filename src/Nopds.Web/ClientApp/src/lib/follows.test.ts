@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Follow } from '../api/types'
-import { afterSeen, followOf, mailCode, withFresh } from './follows'
+import { afterSeen, followOf, mailCode, noticeWays, withFresh } from './follows'
 
 const follows: Follow[] = [
   { id: 1, kind: 'author', name: 'A', target: 5, books: 2 },
@@ -36,4 +36,13 @@ it('reads a code with spaces', () => {
   expect(mailCode(' 418 205\n')).toBe('418205')
   expect(mailCode('41820')).toBeUndefined()
   expect(mailCode('4182051')).toBeUndefined()
+})
+
+it('names only the ways the server offers', () => {
+  const telegram = { on: false, linked: false, blocked: false }
+  expect(noticeWays({ telegram, mail: { on: false } })).toBe('both')
+  expect(noticeWays({ telegram })).toBe('telegram')
+  expect(noticeWays({ mail: { on: true } })).toBe('mail')
+  expect(noticeWays({})).toBeUndefined()
+  expect(noticeWays(undefined)).toBeUndefined()
 })

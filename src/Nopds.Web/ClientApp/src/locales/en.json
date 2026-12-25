@@ -638,7 +638,11 @@
     "none": "You follow nobody yet. Open an author or a series and choose “Follow”.",
     "noBooks": "No books right now. You stay informed when one arrives.",
     "told": "New books are listed here. You can also get them",
-    "toldLink": "by Telegram or mail"
+    "by": {
+      "both": "by Telegram or mail",
+      "telegram": "by Telegram",
+      "mail": "by mail"
+    }
   },
   "notices": {
     "title": "New books from what you follow",

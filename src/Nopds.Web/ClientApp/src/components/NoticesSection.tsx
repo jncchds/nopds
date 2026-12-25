@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import type { Notices } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { noticesKey, useNotices } from '../hooks/useFollows'
 import { mailCode } from '../lib/follows'
 import { errorCode } from '../lib/mail'
 import { Section } from './ui'
@@ -17,9 +18,8 @@ export function NoticesSection() {
   const { user } = useAuth()
   const { hash } = useLocation()
   const qc = useQueryClient()
-  // The Telegram account can be linked and unlinked on the same page.
-  const key = ['notices', user?.id, user?.telegramLinked]
-  const { data } = useQuery({ queryKey: key, queryFn: () => api<Notices>('/me/notices'), staleTime: 0 })
+  const { data } = useNotices()
+  const key = noticesKey(user)
   const [changing, setChanging] = useState(false)
   const [error, setError] = useState<string>()
   const ref = useRef<HTMLDivElement>(null)

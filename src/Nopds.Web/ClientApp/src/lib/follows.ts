@@ -1,4 +1,4 @@
-import type { Follow, FollowKind, UnseenNews } from '../api/types'
+import type { Follow, FollowKind, Notices, UnseenNews } from '../api/types'
 
 /** The follow of an author or series, if any. */
 export const followOf = (follows: Follow[] | undefined, kind: FollowKind, target: number): Follow | undefined =>
@@ -18,4 +18,10 @@ export function withFresh(fresh: ReadonlySet<number>, books: readonly number[]):
 export function mailCode(typed: string): string | undefined {
   const digits = typed.replace(/\D/g, '')
   return digits.length === 6 ? digits : undefined
+}
+
+/** The ways the server offers to tell about new books; undefined for none, so nothing speaks of mail while it is off. */
+export function noticeWays(notices: Notices | undefined): 'both' | 'telegram' | 'mail' | undefined {
+  if (notices?.telegram) return notices.mail ? 'both' : 'telegram'
+  return notices?.mail ? 'mail' : undefined
 }

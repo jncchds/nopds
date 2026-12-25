@@ -638,7 +638,11 @@
     "none": "Du folgst noch niemandem. Öffne einen Autor oder eine Serie und wähle „Folgen“.",
     "noBooks": "Zurzeit keine Bücher. Du erfährst, wenn eins kommt.",
     "told": "Neue Bücher stehen hier. Du bekommst sie auch",
-    "toldLink": "per Telegram oder Mail"
+    "by": {
+      "both": "per Telegram oder Mail",
+      "telegram": "per Telegram",
+      "mail": "per Mail"
+    }
   },
   "notices": {
     "title": "Neue Bücher von dem, was du verfolgst",
