@@ -27,6 +27,8 @@ it('knows the lists a status or shelf can change', () => {
   expect(isPersonalList(['shelf', 'all'])).toBe(true)
   expect(isPersonalList(['books', 'reading', 8])).toBe(true)
   expect(isPersonalList(['books', 1, { onShelf: 3 }, 48, 'uk'])).toBe(true)
+  expect(isPersonalList(['books', undefined, { news: true }, 48, 'uk'])).toBe(true)
+  expect(isPersonalList(['books', 'news', 6])).toBe(true)
   expect(isPersonalList(['books', 1, { sort: 'title' }, 48, 'uk'])).toBe(false)
   expect(isPersonalList(['books', 'recent', undefined, 12])).toBe(false)
 })

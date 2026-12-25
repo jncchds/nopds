@@ -20,7 +20,7 @@ const isBook = (x: object): x is BookSummary => 'id' in x && 'fileName' in x && 
 /** Whether a cached query lists the user's own books, so a new status or shelf may add or remove some. */
 export function isPersonalList(key: readonly unknown[]): boolean {
   if (key[0] === 'shelves' || key[0] === 'shelf') return true
-  return key[0] === 'books' && key.some((k) => k === 'reading' || (!!k && typeof k === 'object' && ('status' in k || 'onShelf' in k)))
+  return key[0] === 'books' && key.some((k) => k === 'reading' || k === 'news' || (!!k && typeof k === 'object' && ('status' in k || 'onShelf' in k || 'news' in k)))
 }
 
 /** Progress worth showing: of a book being read, or opened and not marked as anything else. */

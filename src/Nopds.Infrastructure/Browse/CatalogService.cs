@@ -743,6 +743,8 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
     }
 
     /// <summary>Name of the caller's own shelf; null for anybody else's.</summary>
+    public Task<bool> FollowsAnythingAsync(Scope scope, CancellationToken ct = default) => db.Follows.AnyAsync(f => f.UserId == scope.UserId, ct);
+
     public Task<string?> ShelfNameAsync(Scope scope, long id, CancellationToken ct = default) =>
         db.Shelves.Where(s => s.Id == id && s.UserId == scope.UserId).Select(s => s.Name).FirstOrDefaultAsync(ct);
 

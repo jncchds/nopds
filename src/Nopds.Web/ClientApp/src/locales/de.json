@@ -26,6 +26,7 @@
     "authors": "Autoren",
     "books": "Bücher",
     "folders": "Ordner",
+    "following": "Ich folge",
     "genres": "Genres",
     "home": "Start",
     "library": "Bibliothek",
@@ -568,8 +569,10 @@
       "publicUrl": "Google leitet nur an eine https-Adresse mit Domainnamen oder an http://localhost zurück.",
       "googleConnection": "Zuerst das Google-Konto verbinden.",
       "address": "Eine einzelne gültige Adresse für den Test eingeben.",
-      "off": "E-Mail ist ausgeschaltet."
-    }
+      "off": "E-Mail ist ausgeschaltet.",
+      "publicUrlSmtp": "Gib die Adresse ein, unter der die Bibliothek geöffnet wird: mit http:// oder https:// und ohne Pfad, oder lass das Feld leer."
+    },
+    "publicUrlLinks": "Dorthin führen die Links in Mails über neue Bücher. Ohne sie werden keine solchen Mails verschickt."
   },
   "mailFailure": {
     "off": "E-Mail ist ausgeschaltet",
@@ -615,5 +618,64 @@
     "addAddress": "Adresse des E-Readers hinzufügen",
     "tooLarge": "Zu groß zum Senden: Dieses Buch hat {{size}}, die Grenze ist {{limit}}.",
     "failed": "Nicht gesendet: {{reason}}."
+  },
+  "follows": {
+    "follow": "Folgen",
+    "following": "Du folgst",
+    "unfollow": "Entfolgen",
+    "unfollowName": "{{name}} entfolgen",
+    "tooMany": "Du kannst höchstens 500 Autoren und Serien folgen.",
+    "private": "Nur du siehst, wem und was du folgst.",
+    "newBooks": "Neue Bücher",
+    "list": "Autoren und Serien",
+    "author": "Autor",
+    "series": "Serie",
+    "new": "Neu",
+    "newCount_one": "{{count}} neues Buch",
+    "newCount_other": "{{count}} neue Bücher",
+    "home": "Neues von dem, was du verfolgst",
+    "noNews": "Noch keine neuen Bücher. Sie erscheinen hier, nachdem die Bibliothek gescannt wurde.",
+    "none": "Du folgst noch niemandem. Öffne einen Autor oder eine Serie und wähle „Folgen“.",
+    "noBooks": "Zurzeit keine Bücher. Du erfährst, wenn eins kommt.",
+    "told": "Neue Bücher stehen hier. Du bekommst sie auch",
+    "toldLink": "per Telegram oder Mail"
+  },
+  "notices": {
+    "title": "Neue Bücher von dem, was du verfolgst",
+    "hint": "Wähle, ob du Nachricht über neue Bücher bekommen möchtest. Sie stehen immer unter",
+    "telegram": "Per Telegram",
+    "telegramHint": "Der Bot schreibt dir, eine Nachricht für alle neuen Bücher.",
+    "telegramTo": "Der Bot schreibt an {{name}}, eine Nachricht für alle neuen Bücher.",
+    "notLinked": "Verknüpfe zuerst dein Telegram-Konto auf dieser Seite.",
+    "blocked": "Ausgeschaltet: Du hast den Bot blockiert. Gib ihn in Telegram wieder frei und schalte dies erneut ein.",
+    "mail": "Per Mail",
+    "mailTo": "An {{address}}, höchstens einmal am Tag.",
+    "noAddress": "Bestätige zuerst deine Mailadresse.",
+    "change": "Adresse ändern",
+    "address": "Deine Mailadresse",
+    "addressHint": "Nicht die Adresse deines E-Readers: Die bekommt nur Bücher.",
+    "send": "Code senden",
+    "sent": "Ein Code ist an {{address}} unterwegs. Er gilt 30 Minuten.",
+    "code": "Code aus der Mail",
+    "confirm": "Bestätigen",
+    "errors": {
+      "address": "Das ist keine Mailadresse.",
+      "eReader": "Das ist die Adresse eines E-Readers. Gib eine an, unter der du Mails liest.",
+      "tooManyCodes": "Es wurden zu viele Codes gesendet. Versuche es in einer Stunde wieder.",
+      "notSent": "Die Mail wurde nicht gesendet. Prüfe die Adresse oder versuche es später.",
+      "wrongCode": "Der Code ist falsch.",
+      "codeExpired": "Der Code gilt nicht mehr. Sende einen neuen.",
+      "off": "Diese Bibliothek verschickt zurzeit keine Mails."
+    }
+  },
+  "unsubscribe": {
+    "title": "Mails über neue Bücher abbestellen?",
+    "hint": "„{{title}}“ schickt dir keine Mails über neue Bücher mehr. Du folgst deinen Autoren und Serien weiterhin.",
+    "stop": "Mails abbestellen",
+    "done": "Keine Mails mehr",
+    "doneHint": "Du kannst sie in den Einstellungen von „{{title}}“ wieder einschalten.",
+    "unknown": "Dieser Link gilt nicht mehr. Du kannst die Mails in den Einstellungen abschalten.",
+    "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+    "settings": "Zu den Einstellungen"
   }
 }

@@ -28,6 +28,7 @@
     "authors": "Autorzy",
     "books": "Książki",
     "folders": "Foldery",
+    "following": "Obserwowane",
     "genres": "Gatunki",
     "home": "Start",
     "library": "Biblioteka",
@@ -578,8 +579,10 @@
       "publicUrl": "Google wraca tylko pod adres https z nazwą domeny albo http://localhost.",
       "googleConnection": "Najpierw połącz konto Google.",
       "address": "Wpisz jeden poprawny adres dla wiadomości próbnej.",
-      "off": "Poczta jest wyłączona."
-    }
+      "off": "Poczta jest wyłączona.",
+      "publicUrlSmtp": "Podaj adres, pod którym otwiera się bibliotekę: z http:// lub https:// na początku i bez ścieżki, albo zostaw puste."
+    },
+    "publicUrlLinks": "Tam prowadzą odnośniki w wiadomościach o nowych książkach. Bez niego takie wiadomości nie są wysyłane."
   },
   "mailFailure": {
     "off": "poczta jest wyłączona",
@@ -625,5 +628,66 @@
     "addAddress": "dodaj adres swojego czytnika",
     "tooLarge": "Za duża, aby wysłać: ta książka ma {{size}}, limit to {{limit}}.",
     "failed": "Nie wysłano: {{reason}}."
+  },
+  "follows": {
+    "follow": "Obserwuj",
+    "following": "Obserwujesz",
+    "unfollow": "Nie obserwuj",
+    "unfollowName": "Nie obserwuj: {{name}}",
+    "tooMany": "Możesz obserwować najwyżej 500 autorów i serii.",
+    "private": "Tylko Ty widzisz, kogo i co obserwujesz.",
+    "newBooks": "Nowe książki",
+    "list": "Autorzy i serie",
+    "author": "Autor",
+    "series": "Seria",
+    "new": "Nowe",
+    "newCount_one": "{{count}} nowa książka",
+    "newCount_few": "{{count}} nowe książki",
+    "newCount_many": "{{count}} nowych książek",
+    "newCount_other": "{{count}} nowych książek",
+    "home": "Nowości z obserwowanych",
+    "noNews": "Nie ma jeszcze nowych książek. Pojawią się tu po skanowaniu biblioteki.",
+    "none": "Nikogo jeszcze nie obserwujesz. Otwórz autora lub serię i wybierz „Obserwuj”.",
+    "noBooks": "Teraz nie ma książek. Dowiesz się, gdy jakaś się pojawi.",
+    "told": "Nowe książki są na tej stronie. Możesz też dostawać je",
+    "toldLink": "przez Telegram lub pocztą"
+  },
+  "notices": {
+    "title": "Nowe książki z obserwowanych",
+    "hint": "Wybierz, czy chcesz dostawać wiadomości o nowych książkach. Zawsze są na stronie",
+    "telegram": "Przez Telegram",
+    "telegramHint": "Bot napisze do Ciebie: jedna wiadomość o wszystkich nowych książkach.",
+    "telegramTo": "Bot napisze do {{name}}: jedna wiadomość o wszystkich nowych książkach.",
+    "notLinked": "Najpierw połącz swoje konto Telegram na tej stronie.",
+    "blocked": "Wyłączone: bot jest przez Ciebie zablokowany. Odblokuj go w Telegramie i włącz to ponownie.",
+    "mail": "Pocztą",
+    "mailTo": "Na {{address}}, najwyżej raz dziennie.",
+    "noAddress": "Najpierw potwierdź swój adres e-mail.",
+    "change": "Zmień adres",
+    "address": "Twój adres e-mail",
+    "addressHint": "Nie adres czytnika: tam trafiają tylko książki.",
+    "send": "Wyślij kod",
+    "sent": "Kod wysłano na {{address}}. Jest ważny 30 minut.",
+    "code": "Kod z wiadomości",
+    "confirm": "Potwierdź",
+    "errors": {
+      "address": "To nie jest adres e-mail.",
+      "eReader": "To adres czytnika. Podaj ten, pod którym czytasz pocztę.",
+      "tooManyCodes": "Wysłano zbyt wiele kodów. Spróbuj za godzinę.",
+      "notSent": "Wiadomość nie została wysłana. Sprawdź adres albo spróbuj później.",
+      "wrongCode": "Kod jest nieprawidłowy.",
+      "codeExpired": "Kod nie jest już ważny. Wyślij nowy.",
+      "off": "Biblioteka nie wysyła teraz wiadomości."
+    }
+  },
+  "unsubscribe": {
+    "title": "Nie wysyłać wiadomości o nowych książkach?",
+    "hint": "„{{title}}” nie wyśle już wiadomości o nowych książkach. Nadal będziesz obserwować swoich autorów i serie.",
+    "stop": "Nie wysyłaj",
+    "done": "Koniec wiadomości",
+    "doneHint": "Możesz je znów włączyć w ustawieniach „{{title}}”.",
+    "unknown": "Ten odnośnik nie jest już ważny. Wiadomości możesz wyłączyć w ustawieniach.",
+    "failed": "Nie udało się. Spróbuj ponownie.",
+    "settings": "Do ustawień"
   }
 }

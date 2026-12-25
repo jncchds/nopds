@@ -11,6 +11,7 @@ import { CopyField, PageTitle, Section, Toggle } from '../components/ui'
 import { useDownloadFormats } from '../hooks/useDownloadFormats'
 import { useConfig } from '../api/hooks'
 import { TelegramLink } from '../components/TelegramLink'
+import { NoticesSection } from '../components/NoticesSection'
 import { EReaderSection } from '../components/EReaderSection'
 
 export default function Settings() {
@@ -134,6 +135,8 @@ export default function Settings() {
           <TelegramLink bot={config.data?.telegramBot} />
         </Section>
       )}
+
+      <NoticesSection />
 
       <Section title={t('settings.password')} description={user.hasPassword ? undefined : t('settings.noPasswordHint')}>
         <form onSubmit={changePassword} className="grid gap-3 sm:grid-cols-3">

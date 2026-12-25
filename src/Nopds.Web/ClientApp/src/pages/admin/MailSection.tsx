@@ -57,7 +57,7 @@ function MailCard({ saved }: { saved: MailSettings }) {
 
   const explain = (error: unknown): Outcome => {
     const code = errorCode(error)
-    return { ok: false, text: code ? t(`mail.invalid.${code}`) : error instanceof Error ? error.message : String(error) }
+    return { ok: false, text: code === 'publicUrl' && form.provider === 'smtp' ? t('mail.invalid.publicUrlSmtp') : code ? t(`mail.invalid.${code}`) : error instanceof Error ? error.message : String(error) }
   }
 
   const run = async (what: Busy, show: (o?: Outcome) => void, action: () => Promise<Outcome | undefined>) => {
@@ -172,7 +172,7 @@ function MailCard({ saved }: { saved: MailSettings }) {
 }
 
 const smtpPart = ({ host, port, security, userName, password, removePassword, senderAddress }: MailForm) => ({ host, port, security, userName, password, removePassword, senderAddress })
-const googlePart = ({ googleClientId, googleClientSecret, publicUrl }: MailForm) => ({ googleClientId, googleClientSecret, publicUrl })
+const googlePart = ({ googleClientId, googleClientSecret }: MailForm) => ({ googleClientId, googleClientSecret })
 
 function Provider({ value, onChange }: { value: MailProvider; onChange: (v: MailProvider) => void }) {
   const { t } = useTranslation()
@@ -249,6 +249,9 @@ function SmtpFields({ form, saved, set }: FieldsProps) {
       </Field>
       <SenderName form={form} set={set} />
       <MaxSize form={form} set={set} hint={t('mail.maxSizeSmtp')} />
+      <Field label={t('mail.publicUrl')} hint={t('mail.publicUrlLinks')}>
+        <input className="input" type="url" autoComplete="off" placeholder="https://books.example.org" value={form.publicUrl} onChange={(e) => set({ publicUrl: e.target.value })} />
+      </Field>
     </div>
   )
 }
@@ -270,7 +273,7 @@ function GoogleFields({ form, saved, set }: FieldsProps) {
         {redirect && <CopyField label={t('mail.redirect')} value={redirect} />}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('mail.publicUrl')} hint={elsewhere ? <span className="text-red-700 dark:text-red-400">{t('mail.elsewhere')}</span> : t('mail.publicUrlHint')}>
+        <Field label={t('mail.publicUrl')} hint={elsewhere ? <span className="text-red-700 dark:text-red-400">{t('mail.elsewhere')}</span> : <>{t('mail.publicUrlHint')} {t('mail.publicUrlLinks')}</>}>
           <input className="input" type="url" autoComplete="off" placeholder="https://books.example.org" value={form.publicUrl} onChange={(e) => set({ publicUrl: e.target.value })} />
         </Field>
         <Field label={t('mail.clientId')}>

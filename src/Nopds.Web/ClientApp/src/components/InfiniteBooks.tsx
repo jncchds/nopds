@@ -5,7 +5,7 @@ import { BookGrid, ViewToggle } from './BookCard'
 import { Empty, ErrorBox, Loading, LoadMore } from './ui'
 
 /** Infinite-scrolling cover grid for any book filter. */
-export function InfiniteBooks({ filter, enabled = true, empty }: { filter: BookFilter; enabled?: boolean; empty?: ReactNode }) {
+export function InfiniteBooks({ filter, enabled = true, empty, fresh }: { filter: BookFilter; enabled?: boolean; empty?: ReactNode; /** Books marked as new. */ fresh?: ReadonlySet<number> }) {
   const { t } = useTranslation()
   const q = useBooks(filter, enabled)
   if (q.isLoading) return <Loading />
@@ -15,7 +15,7 @@ export function InfiniteBooks({ filter, enabled = true, empty }: { filter: BookF
   return (
     <>
       <div className="mb-3 flex justify-end"><ViewToggle /></div>
-      <BookGrid books={books} />
+      <BookGrid books={books} fresh={fresh} />
       <LoadMore onVisible={() => q.fetchNextPage()} loading={q.isFetchingNextPage} hasMore={!!q.hasNextPage} />
     </>
   )

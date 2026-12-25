@@ -6,11 +6,13 @@ import { useAuth } from '../auth/AuthContext'
 import { useConfig, useLibraries } from '../api/hooks'
 import { api } from '../api/client'
 import { useLibrary } from '../hooks/useLibrary'
+import { useUnseen } from '../hooks/useFollows'
 import { useReadingNow } from '../hooks/useShelves'
 import { useTheme, type Theme } from '../hooks/useTheme'
 import { LANGUAGES, rememberLanguage } from '../i18n'
 import { shownProgress } from '../lib/cachedBooks'
 import { displayName } from '../lib/format'
+import { CountBadge } from './ui'
 import { UpdatePrompt } from './UpdatePrompt'
 
 const COLLAPSE_KEY = 'nopds.sidebar'
@@ -38,6 +40,7 @@ export function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const reading = useReadingNow()
+  const unseen = useUnseen().data?.count ?? 0
 
   useEffect(() => {
     try {
@@ -52,14 +55,14 @@ export function Layout() {
     if (window.matchMedia('(max-width: 768px)').matches) setCollapsed(true)
   }, [location.pathname])
 
-  const nav = [
+  const nav: { to: string; icon: string; label: string; end?: boolean; count?: number }[] = [
     { to: '/', icon: '🏠', label: t('nav.home'), end: true },
     { to: '/books', icon: '📖', label: t('nav.books') },
     { to: '/authors', icon: '👤', label: t('nav.authors') },
     { to: '/series', icon: '📚', label: t('nav.series') },
     { to: '/genres', icon: '🏷️', label: t('nav.genres') },
     { to: '/folders', icon: '🗂️', label: t('nav.folders') },
-    ...(user ? [{ to: '/shelves', icon: '🔖', label: t('nav.shelf') }] : []),
+    ...(user ? [{ to: '/shelves', icon: '🔖', label: t('nav.shelf') }, { to: '/following', icon: '🔔', label: t('nav.following'), count: unseen }] : []),
     ...(user && config.data?.uploads ? [{ to: '/upload', icon: '📤', label: t('nav.upload') }] : []),
     ...(user ? [{ to: '/settings', icon: '⚙️', label: t('nav.settings') }] : []),
     ...(user?.isAdmin ? [{ to: '/admin', icon: '🛡️', label: t('nav.admin') }] : []),
@@ -139,11 +142,15 @@ export function Layout() {
               key={n.to}
               to={n.to}
               end={n.end}
-              title={n.label}
+              title={n.count ? `${n.label}: ${t('follows.newCount', { count: n.count })}` : n.label}
               className={({ isActive }) => clsx('sidebar-btn', isActive && 'bg-accent-faint text-accent')}
             >
-              <span className="w-[22px] shrink-0 text-center">{n.icon}</span>
+              <span className="relative w-[22px] shrink-0 text-center">
+                {n.icon}
+                {!!n.count && collapsed && <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-accent" />}
+              </span>
               <Label collapsed={collapsed}>{n.label}</Label>
+              {!!n.count && !collapsed && <CountBadge count={n.count} />}
             </NavLink>
           ))}
 

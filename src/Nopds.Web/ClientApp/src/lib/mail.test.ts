@@ -21,8 +21,8 @@ describe('mail settings form', () => {
   })
 
   it('keeps the fields of the way that is not chosen as saved', () => {
-    // The suggested address may be one Google does not take; that must not stop an SMTP server from being saved.
-    expect(mailInput(mailForm(saved, 'http://10.0.0.5'), saved).publicUrl).toBe('')
+    // Both ways use the address of the library.
+    expect(mailInput(mailForm(saved, 'http://10.0.0.5'), saved).publicUrl).toBe('http://10.0.0.5')
     const google = mailInput({ ...form, provider: 'google', host: 'half typed', password: 'p', removePassword: true, googleClientId: 'id', senderName: 'New' }, saved)
     expect(google).toMatchObject({ provider: 'google', host: 'smtp.example.org', removePassword: false, googleClientId: 'id', senderName: 'New', publicUrl: 'https://books.example.org' })
     expect(google).not.toHaveProperty('password')

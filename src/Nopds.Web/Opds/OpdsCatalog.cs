@@ -198,7 +198,11 @@ public sealed class OpdsCatalog(
             f.Entries.Add(Nav("shelves:" + segment, L.Get(Lang, "status." + segment), R.Url("shelves/" + segment), L.Format(Lang, "books.count", count), count, acquisition: true));
         }
 
-        f.Entries.Add(Nav("shelves:" + Following, L.Get(Lang, "following"), R.Url("shelves/" + Following), acquisition: true));
+        if (await catalog.FollowsAnythingAsync(Scope(), ct))
+        {
+            f.Entries.Add(Nav("shelves:" + Following, L.Get(Lang, "following"), R.Url("shelves/" + Following), acquisition: true));
+        }
+
         foreach (var s in lists.Shelves)
         {
             f.Entries.Add(Nav("shelves:" + s.Id, s.Name, R.Url($"shelves/{s.Id}"), L.Format(Lang, "books.count", s.Books), s.Books, acquisition: true));
