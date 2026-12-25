@@ -1,6 +1,6 @@
 # Rules for every NOPDS improvements worker session
 
-This task is one of a series (T1 to T9). An orchestrator session runs them one at a time, each in its own worker session. Follow this file for the whole task. **The repository is public**: no personal data, tokens, host names or session ids in anything you commit.
+This task is one of a series (T1 to T9). An orchestrator session runs them one at a time, each in its own worker session. Follow this file for the whole task. **The repository is public**: no personal data, tokens, host names or session ids in the files you commit. (The `Claude-Session` line that your commit attribution asks for is fine.)
 
 ## Read first
 - `docs/orchestration/plan.md`, `docs/orchestration/notes/`, `docs/orchestration/reports/` (earlier tasks), approved mockups in `docs/orchestration/mockups/`.
