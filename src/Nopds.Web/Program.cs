@@ -12,6 +12,7 @@ using Nopds.Infrastructure;
 using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
+using Nopds.Mail;
 using Nopds.Scanner;
 using Nopds.Telegram;
 using Nopds.Web.Auth;
@@ -74,6 +75,7 @@ builder.Services.AddScoped<ReadingProgress>();
 builder.Services.AddScoped<Covers>();
 builder.Services.AddScoped<OpdsCatalog>();
 builder.Services.AddNopdsScanner();
+builder.Services.AddNopdsMail();
 builder.Services.AddNopdsTelegram();
 builder.Services.AddSingleton<IScanObserver, ScanHubObserver>();
 builder.Services.AddSingleton(sp => new CoverService(nopds.CacheDir, sp.GetRequiredService<BookParsers>()));
@@ -151,6 +153,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>()
         .InitializeAsync(nopds.AutoMigrate, nopds.AdminUser, nopds.AdminPassword, nopds.AdminForce);
+    await app.Services.GetRequiredService<MailStore>().LoadAsync();
     var uploadPath = string.IsNullOrWhiteSpace(nopds.UploadPath) ? null : Path.GetFullPath(nopds.UploadPath, builder.Environment.ContentRootPath);
     await app.Services.GetRequiredService<UploadLibrary>().InitializeAsync(
         scope.ServiceProvider.GetRequiredService<NopdsDbContext>(), uploadPath, nopds.UploadMaxMegabytes, app.Logger);
@@ -191,6 +194,7 @@ api.MapMarkEndpoints();
 api.MapUploadEndpoints(nopds.UploadMaxMegabytes);
 api.MapBookEditEndpoints();
 api.MapAdminEndpoints();
+api.MapMailEndpoints();
 app.MapHub<ScanHub>("/hubs/scan");
 app.MapOpds();
 app.MapKosync();

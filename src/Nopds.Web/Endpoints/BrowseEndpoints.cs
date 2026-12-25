@@ -3,6 +3,7 @@ using Nopds.Conversion;
 using Nopds.Domain.Entities;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Settings;
+using Nopds.Mail;
 using Nopds.Web.Auth;
 using Nopds.Web.Infrastructure;
 
@@ -10,10 +11,11 @@ namespace Nopds.Web.Endpoints;
 
 public static class BrowseEndpoints
 {
-    public sealed record BookDetails(BookSummary Book, IReadOnlyList<string> ConvertTargets, bool OnShelf, string? KoreaderHash, bool CanEdit);
+    /// <param name="SendAs">Format in which the user can mail the book to their e-reader; absent when they can't.</param>
+    public sealed record BookDetails(BookSummary Book, IReadOnlyList<string> ConvertTargets, bool OnShelf, string? KoreaderHash, bool CanEdit, string? SendAs);
 
     public sealed record SiteConfig(string Title, string Subtitle, string Version, AccessMode Access, bool AlphabetMenu, int SplitItems, int PageSize, bool ShowCovers, string[] Languages, string? Sso,
-        IReadOnlyList<string> ReaderConversions, IReadOnlyDictionary<string, IReadOnlyList<string>> Conversions, UploadConfig? Uploads, string? TelegramBot);
+        IReadOnlyList<string> ReaderConversions, IReadOnlyDictionary<string, IReadOnlyList<string>> Conversions, UploadConfig? Uploads, string? TelegramBot, bool? Mail);
 
     /// <summary>Present when users may upload books.</summary>
     public sealed record UploadConfig(int LibraryId, string[] Extensions, int MaxMegabytes);
@@ -21,7 +23,7 @@ public static class BrowseEndpoints
     public static void MapBrowseEndpoints(this IEndpointRouteBuilder api)
     {
         api.MapGet("/config", async (SettingsStore settings, ConversionService conversion, Microsoft.Extensions.Options.IOptions<NopdsOptions> options,
-            Nopds.Infrastructure.Uploads.UploadLibrary uploads, Nopds.Scanner.BookUploader uploader, Nopds.Telegram.TelegramLinks telegram, CancellationToken ct) =>
+            Nopds.Infrastructure.Uploads.UploadLibrary uploads, Nopds.Scanner.BookUploader uploader, Nopds.Telegram.TelegramLinks telegram, BookMailer mailer, CancellationToken ct) =>
         {
             var s = settings.Current;
             var version = typeof(BrowseEndpoints).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -33,7 +35,8 @@ public static class BrowseEndpoints
             }
 
             return new SiteConfig(s.Title, s.Subtitle, version, s.Access, s.AlphabetMenu, s.SplitItems, s.MaxItems, s.ShowCovers, Domain.Text.UiLanguages.Supported,
-                options.Value.Oidc.Enabled ? options.Value.Oidc.DisplayName : null, conversion.SourcesFor("epub"), conversion.TargetMap(), upload, telegram.BotUsername);
+                options.Value.Oidc.Enabled ? options.Value.Oidc.DisplayName : null, conversion.SourcesFor("epub"), conversion.TargetMap(), upload, telegram.BotUsername,
+                mailer.Available ? true : null);
         }).AllowAnonymous();
 
         var g = api.MapGroup("").RequireAuthorization(Policies.Reader);
@@ -68,7 +71,7 @@ public static class BrowseEndpoints
             await catalog.RandomBookAsync(scopes.Create(library), ct) is { } b ? Results.Ok(b) : Results.NoContent());
 
         g.MapGet("/books/{id:long}", async (long id, ScopeFactory scopes, CatalogService catalog, ConversionService conversion, CurrentUser user,
-            Nopds.Infrastructure.Data.NopdsDbContext db, CancellationToken ct) =>
+            Nopds.Infrastructure.Data.NopdsDbContext db, BookMailer mailer, CancellationToken ct) =>
         {
             var scope = scopes.Create();
             var book = await catalog.BookAsync(scope, id, ct);
@@ -79,7 +82,8 @@ public static class BrowseEndpoints
 
             var onShelf = user.Id is { } uid && await db.ReadingStates.AnyAsync(r => r.UserId == uid && r.BookId == id, ct);
             var ko = await db.Books.Where(b => b.Id == id).Select(b => b.KoreaderHash).FirstOrDefaultAsync(ct);
-            return Results.Ok(new BookDetails(book, conversion.TargetsFor(book.Format), onShelf, ko, BookEditEndpoints.CanEdit(book, user)));
+            return Results.Ok(new BookDetails(book, conversion.TargetsFor(book.Format), onShelf, ko, BookEditEndpoints.CanEdit(book, user),
+                user.Id is null ? null : mailer.FormatFor(book.Format)));
         });
 
         g.MapGet("/books/{id:long}/editions", (long id, ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>

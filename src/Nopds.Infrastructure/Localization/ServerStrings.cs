@@ -3,7 +3,7 @@ using Nopds.Domain.Text;
 
 namespace Nopds.Infrastructure.Localization;
 
-/// <summary>Server-side UI strings (OPDS feeds, Telegram bot) in en/uk/pl/de.</summary>
+/// <summary>Server-side UI strings (OPDS feeds, Telegram bot, mail) in en/uk/pl/de.</summary>
 public static class ServerStrings
 {
     // key → [en, uk, pl, de]
@@ -146,6 +146,49 @@ public static class ServerStrings
             "„{0}“ ist hochgeladen und erscheint nach einem kurzen Scan in der Bibliothek. Es ist privat: Nur du und die Admins sehen es."],
         ["tg.makePrivate"] = ["🔒 Make private", "🔒 Зробити приватною", "🔒 Ustaw jako prywatną", "🔒 Privat machen"],
         ["tg.makePublic"] = ["🌐 Make public", "🌐 Зробити публічною", "🌐 Ustaw jako publiczną", "🌐 Öffentlich machen"],
+        ["tg.send"] = ["📤 Send to e-reader", "📤 Надіслати на рідер", "📤 Wyślij na czytnik", "📤 An den E-Reader senden"],
+        ["tg.sendQueued"] = [
+            "Sending “{0}” to {1}…",
+            "Надсилаю «{0}» на {1}…",
+            "Wysyłam „{0}” na {1}…",
+            "Sende „{0}“ an {1}…"],
+        ["tg.sent"] = [
+            "“{0}” is sent to {1}. It can take a few minutes to arrive.",
+            "«{0}» надіслано на {1}. Доставка може тривати кілька хвилин.",
+            "„{0}” wysłano na {1}. Dostarczenie może potrwać kilka minut.",
+            "„{0}“ ist an {1} gesendet. Bis es ankommt, kann es einige Minuten dauern."],
+        ["tg.sendNoAddress"] = [
+            "First add your e-reader's mail address on the settings page of the library website.",
+            "Спочатку додайте поштову адресу рідера на сторінці налаштувань сайту бібліотеки.",
+            "Najpierw dodaj adres e-mail czytnika na stronie ustawień biblioteki.",
+            "Trage zuerst die Mailadresse deines E-Readers in den Einstellungen der Bibliothekswebsite ein."],
+        ["tg.sendTooLarge"] = [
+            "“{0}” is too large to send: {1} MB, the limit is {2} MB.",
+            "«{0}» завелика для надсилання: {1} МБ, обмеження — {2} МБ.",
+            "„{0}” jest za duża, by ją wysłać: {1} MB, limit to {2} MB.",
+            "„{0}“ ist zu groß zum Senden: {1} MB, erlaubt sind {2} MB."],
+        ["tg.sendTooMany"] = [
+            "You have sent many books in a short time. Please try again later.",
+            "Ви надіслали багато книг за короткий час. Спробуйте пізніше.",
+            "Wysłano wiele książek w krótkim czasie. Spróbuj później.",
+            "Du hast in kurzer Zeit viele Bücher gesendet. Bitte versuche es später erneut."],
+        ["tg.sendFailed"] = [
+            "“{0}” was not sent: the mail server did not accept it. Please try again later.",
+            "«{0}» не надіслано: поштовий сервер не прийняв листа. Спробуйте пізніше.",
+            "„{0}” nie wysłano: serwer poczty nie przyjął wiadomości. Spróbuj później.",
+            "„{0}“ wurde nicht gesendet: Der Mailserver hat die Mail nicht angenommen. Bitte versuche es später erneut."],
+        ["tg.sendUnavailable"] = [
+            "This book can't be sent.",
+            "Цю книгу не можна надіслати.",
+            "Tej książki nie można wysłać.",
+            "Dieses Buch kann nicht gesendet werden."],
+        ["mail.book"] = ["{0}\n\nSent from {1}.", "{0}\n\nНадіслано з бібліотеки «{1}».", "{0}\n\nWysłano z biblioteki „{1}”.", "{0}\n\nGesendet von {1}."],
+        ["mail.test.subject"] = ["Test mail from {0}", "Тестовий лист від {0}", "Wiadomość testowa od {0}", "Testmail von {0}"],
+        ["mail.test"] = [
+            "The mail settings of {0} work.",
+            "Поштові налаштування «{0}» працюють.",
+            "Ustawienia poczty „{0}” działają.",
+            "Die Maileinstellungen von {0} funktionieren."],
     }.ToFrozenDictionary();
 
     public static string Get(string lang, string key)

@@ -19,6 +19,7 @@ COPY src/Nopds.Infrastructure/Nopds.Infrastructure.csproj src/Nopds.Infrastructu
 COPY src/Nopds.Formats/Nopds.Formats.csproj src/Nopds.Formats/
 COPY src/Nopds.Scanner/Nopds.Scanner.csproj src/Nopds.Scanner/
 COPY src/Nopds.Conversion/Nopds.Conversion.csproj src/Nopds.Conversion/
+COPY src/Nopds.Mail/Nopds.Mail.csproj src/Nopds.Mail/
 COPY src/Nopds.Opds/Nopds.Opds.csproj src/Nopds.Opds/
 COPY src/Nopds.Telegram/Nopds.Telegram.csproj src/Nopds.Telegram/
 COPY src/Nopds.Web/Nopds.Web.csproj src/Nopds.Web/

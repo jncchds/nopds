@@ -75,7 +75,59 @@ export interface BookDetails {
   koreaderHash?: string
   /** The user may correct the book's metadata and cover. */
   canEdit: boolean
+  /** Format the book is sent to an e-reader in; absent when it can't be sent. */
+  sendAs?: string
 }
+
+export type MailProvider = 'smtp' | 'google'
+export type MailSecurity = 'startTls' | 'tls' | 'none'
+export type SecretState = 'none' | 'stored' | 'unreadable'
+export interface MailSettings {
+  enabled: boolean
+  provider: MailProvider
+  host: string
+  port: number
+  security: MailSecurity
+  userName: string
+  passwordState: SecretState
+  senderAddress: string
+  senderName: string
+  maxAttachmentMb: number
+  googleClientId: string
+  googleSecretState: SecretState
+  googleState: 'notConnected' | 'connected' | 'expired' | 'unreadable'
+  /** Address of the connected account; the sender of its mails. */
+  googleAccount: string
+  publicUrl: string
+  googleCallbackPath: string
+  /** Everything needed is there, and mail is on. */
+  configured: boolean
+}
+
+export type MailFailure =
+  | 'off' | 'connect' | 'tls' | 'certificate' | 'signIn' | 'sender' | 'recipient' | 'refused' | 'tooLarge'
+  | 'timeout' | 'noAddress' | 'missing' | 'unsupported' | 'conversion' | 'tooMany' | 'busy' | 'error'
+
+/** The last sending of a book to the user's e-reader. */
+export interface BookMail {
+  bookId: number
+  address: string
+  format: string
+  state: 'queued' | 'sending' | 'sent' | 'failed'
+  at: string
+  failure?: MailFailure
+  size?: number
+  limit?: number
+}
+export interface SendInfo {
+  format: string
+  /** Of the file as it would be sent; absent when it has to be converted first. */
+  size?: number
+  limit: number
+  address?: string
+  mail?: BookMail
+}
+export interface EReader { address?: string; sender: string }
 
 export interface GenreValue { code: string; name: string }
 /** Authors are "Last First Middle", as in the catalog. */
@@ -132,6 +184,8 @@ export interface SiteConfig {
   uploads?: { libraryId: number; extensions: string[]; maxMegabytes: number }
   /** User name of the running Telegram bot; absent when the bot is off. */
   telegramBot?: string
+  /** True when the library can send mail; absent otherwise. */
+  mail?: boolean
 }
 
 export interface User {
