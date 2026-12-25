@@ -297,6 +297,15 @@ public sealed partial class BookMailer(IServiceScopeFactory scopes, MailStore st
 /// <summary>Two at a time, so one slow delivery doesn't hold up everybody.</summary>
 internal sealed class BookMailWorker(BookMailer mailer) : BackgroundService
 {
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() => mailer.WorkAsync(stoppingToken), stoppingToken)));
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() => mailer.WorkAsync(stoppingToken), stoppingToken)));
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The app stops. Without this the host logs it as a crash of the app.
+        }
+    }
 }

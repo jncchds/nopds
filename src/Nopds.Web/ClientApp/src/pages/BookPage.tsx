@@ -102,7 +102,8 @@ function BookView({ bookId }: { bookId: number }) {
             )}
           </div>
 
-          {sendAs && <SendStatus sending={sending} />}
+          {/* Without the button only to say why the last book did not go out. */}
+          {(sendAs || sending.state.kind === 'failed') && <SendStatus sending={sending} />}
 
           {upload && (
             <div className="flex flex-wrap items-center gap-3 text-sm">
