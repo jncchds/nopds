@@ -188,6 +188,16 @@ public class ReadingProgressTests(ReadingFixture app) : IClassFixture<ReadingFix
 
     [Theory]
     [InlineData("/body/DocFragment[1]/body", true)]
+    [InlineData("1", true, "pdf")]
+    [InlineData("4321", true, "pdf")]
+    [InlineData("0", false, "pdf")]
+    [InlineData("-3", false, "pdf")]
+    [InlineData("1.5", false, "pdf")]
+    [InlineData("12\n", false, "pdf")]
+    [InlineData("1234567", false, "pdf")]
+    [InlineData("/body/DocFragment[1]/body", false, "pdf")]
+    [InlineData("/body/DocFragment[1]/body", false, "fb2")]
+    [InlineData("17", false, "djvu")]
     [InlineData(Place, true)]
     [InlineData("/body/DocFragment[2]/body/h1[1]", true)]
     [InlineData("/body/DocFragment[0]/body", false)]
@@ -196,7 +206,8 @@ public class ReadingProgressTests(ReadingFixture app) : IClassFixture<ReadingFix
     [InlineData("17", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void Recognizes_koreader_positions(string? position, bool valid) => Assert.Equal(valid, ReadingProgress.IsKoreaderPosition(position));
+    public void Recognizes_koreader_positions(string? position, bool valid, string format = "epub") =>
+        Assert.Equal(valid, ReadingProgress.IsKoreaderPosition(format, position));
 
     private static Task<HttpResponseMessage> SaveAsync(HttpClient web, long book, double progress, string? session = null, DateTimeOffset? since = null, string? position = null) =>
         web.PutAsJsonAsync($"/api/v1/progress/{book}", new { location = "cfi", progress, finished = false, session, @base = since, koreaderPosition = position });

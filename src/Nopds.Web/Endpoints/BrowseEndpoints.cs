@@ -81,7 +81,7 @@ public static class BrowseEndpoints
             return book is null ? Results.NotFound() : await files.ServeAsync(http, book, format, zip == true, inline: false, user.Id, ct);
         });
 
-        // Raw book for the in-browser reader (foliate-js reads EPUB, FB2, MOBI/AZW3 and CBZ natively).
+        // Raw book for the in-browser reader (foliate-js reads EPUB, FB2, MOBI/AZW3 and CBZ natively, pdf.js PDF in ranges).
         // The web reader opens formats it cannot render natively (DOCX, RTF, TXT, ...) as converted EPUB.
         g.MapGet("/books/{id:long}/content", async (long id, string? format, HttpContext http, ScopeFactory scopes, CatalogService catalog, BookFiles files,
             CurrentUser user, CancellationToken ct) =>

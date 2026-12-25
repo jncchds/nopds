@@ -21,7 +21,7 @@ public sealed partial class ReadingProgress(NopdsDbContext db, CatalogService ca
     private const string WebDeviceId = "nopds-web";
     private const int MaxLocation = 2048;
 
-    /// <param name="Location">Web reader location (EPUB CFI), when the position came from the web.</param>
+    /// <param name="Location">Web reader location (EPUB CFI, or the page of a PDF), when the position came from the web.</param>
     /// <param name="KoreaderPosition">KOReader's own position string, when the position came from KOReader.</param>
     /// <param name="UpdatedAt">When the position was saved; null when the book was only opened or downloaded.</param>
     public sealed record Position(string? Location, string? KoreaderPosition, double Progress, bool Finished, DateTimeOffset? UpdatedAt);
@@ -67,7 +67,7 @@ public sealed partial class ReadingProgress(NopdsDbContext db, CatalogService ca
             state.ProgressSession = update.Session;
 
             // KOReader jumps to the string, not to the percentage, so a position without a usable string stays here.
-            if (book.KoreaderHash is not null && book.Format is "epub" or "kepub" && IsKoreaderPosition(update.KoreaderPosition))
+            if (book.KoreaderHash is not null && IsKoreaderPosition(book.Format, update.KoreaderPosition))
             {
                 SetKoreader(koreader, userId, book.KoreaderHash!, update.KoreaderPosition!, state.Progress, WebDevice, WebDeviceId, now);
             }
@@ -114,8 +114,19 @@ public sealed partial class ReadingProgress(NopdsDbContext db, CatalogService ca
         return now;
     }
 
-    /// <summary>A position in an EPUB as KOReader writes it: /body/DocFragment[n]/body/…, ending in an element or a text offset.</summary>
-    public static bool IsKoreaderPosition(string? position) => position is { Length: <= MaxLocation } && KoreaderPositionRegex().IsMatch(position);
+    /// <summary>
+    /// A position as KOReader writes it. EPUB: /body/DocFragment[n]/body/…, ending in an element or a text offset.
+    /// PDF: the page number. False for formats whose positions the web reader cannot express.
+    /// </summary>
+    public static bool IsKoreaderPosition(string format, string? position) => position is { Length: <= MaxLocation } && format switch
+    {
+        "epub" or "kepub" => KoreaderPositionRegex().IsMatch(position),
+        "pdf" => PageNumberRegex().IsMatch(position),
+        _ => false,
+    };
+
+    [GeneratedRegex(@"\A[1-9][0-9]{0,5}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PageNumberRegex();
 
     [GeneratedRegex(@"\A/body/DocFragment\[[1-9][0-9]{0,5}\]/body(/[a-z][a-z0-9_-]*\[[1-9][0-9]{0,5}\])*(/text\(\)\[[1-9][0-9]{0,5}\]\.[0-9]{1,6})?\z", RegexOptions.CultureInvariant)]
     private static partial Regex KoreaderPositionRegex();

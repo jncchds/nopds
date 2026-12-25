@@ -8,7 +8,8 @@ public sealed record CoverFile(string Path, string MediaType);
 
 /// <summary>
 /// Extracts covers on first request and caches originals and WebP thumbnails on disk.
-/// Cache keys include the file size so a changed book gets a fresh cover.
+/// Cache keys include the file size, so a changed book gets a fresh cover, and the parser version, so a format that had no
+/// covers before is tried again.
 /// </summary>
 public sealed class CoverService
 {
@@ -26,7 +27,8 @@ public sealed class CoverService
         _parsers = parsers;
     }
 
-    private string Key(Book book) => $"{book.Id}_{book.FileSize}";
+    private string Key(Book book) =>
+        _parsers.VersionOf(book.Format) is > 0 and var version ? $"{book.Id}_{book.FileSize}_v{version}" : $"{book.Id}_{book.FileSize}";
 
     private string ShardDir(Book book)
     {

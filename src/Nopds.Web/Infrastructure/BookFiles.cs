@@ -36,7 +36,8 @@ public sealed class BookFiles(ConversionService conversion, SettingsStore settin
         var target = string.IsNullOrWhiteSpace(format) ? book.Format : format.ToLowerInvariant();
         var name = DownloadName(book, target);
 
-        if (userId is { } uid)
+        // A PDF is read in many small parts; only the first one opens the book.
+        if (userId is { } uid && !IsContinuation(http.Request))
         {
             await TouchShelfAsync(uid, book.Id, ct);
         }
@@ -102,8 +103,12 @@ public sealed class BookFiles(ConversionService conversion, SettingsStore settin
         SetDisposition(http, name, inline);
         return physicalPath is not null
             ? Results.File(physicalPath, contentType, enableRangeProcessing: true, lastModified: File.GetLastWriteTimeUtc(physicalPath))
-            : Results.Stream(stream!, contentType, enableRangeProcessing: stream!.CanSeek);
+            // A part of a book in an archive costs as much as the whole, so the reader gets it whole.
+            : Results.Stream(stream!, contentType, enableRangeProcessing: stream!.CanSeek && !inline);
     }
+
+    private static bool IsContinuation(HttpRequest request) =>
+        request.GetTypedHeaders().Range?.Ranges is { Count: > 0 } ranges && ranges.All(r => r.From is not 0);
 
     /// <summary>RFC 6266: ASCII fallback (transliterated) plus the real UTF-8 name.</summary>
     private static void SetDisposition(HttpContext http, string name, bool inline)

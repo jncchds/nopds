@@ -49,6 +49,9 @@ public class Book
     /// <summary>KOReader partial MD5 document hash, used to match sync progress to books.</summary>
     public string? KoreaderHash { get; set; }
 
+    /// <summary>Version of the format's parser that read the file; older ones are read again on the next scan.</summary>
+    public short ParserVersion { get; set; }
+
     public CoverState Cover { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
 
