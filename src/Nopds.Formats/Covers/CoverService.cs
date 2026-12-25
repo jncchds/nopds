@@ -127,6 +127,22 @@ public sealed class CoverService
             return null;
         }
 
+        return await WriteThumbnailAsync(cover, thumb, ct);
+    }
+
+    /// <summary>Thumbnail of an uploaded cover (<see cref="CustomCovers"/>), cached under the name of its file.</summary>
+    public async Task<CoverFile> GetThumbnailAsync(string customCover, CancellationToken ct = default)
+    {
+        var dir = Path.Combine(_dir, "custom");
+        Directory.CreateDirectory(dir);
+        var thumb = Path.Combine(dir, Path.GetFileNameWithoutExtension(customCover) + ".thumb.webp");
+        return File.Exists(thumb)
+            ? new CoverFile(thumb, "image/webp")
+            : await WriteThumbnailAsync(new CoverFile(customCover, "image/jpeg"), thumb, ct);
+    }
+
+    private static async Task<CoverFile> WriteThumbnailAsync(CoverFile cover, string thumb, CancellationToken ct)
+    {
         var bytes = await File.ReadAllBytesAsync(cover.Path, ct);
         var data = MakeThumbnail(bytes, ThumbWidth, ThumbHeight);
         if (data is null)

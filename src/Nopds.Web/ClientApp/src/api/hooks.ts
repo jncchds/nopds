@@ -7,8 +7,10 @@ import type {
   BookSort,
   BookSummary,
   CatalogListing,
+  EditForm,
   FilterValues,
   GenreInfo,
+  GenreListSection,
   GenreSectionInfo,
   LangCode,
   LibraryInfo,
@@ -82,6 +84,23 @@ export function useRecentBooks(pageSize = 12) {
 export function useBook(id: number) {
   const { i18n } = useTranslation()
   return useQuery({ queryKey: ['book', id, i18n.language], queryFn: () => api<BookDetails>(`/books/${id}`) })
+}
+
+/** The edit form of a book: always loaded anew, and never replaced behind the user's back while it is open. */
+export function useEditForm(id: number) {
+  const { i18n } = useTranslation()
+  return useQuery({
+    queryKey: ['bookEdit', id, i18n.language],
+    queryFn: () => api<EditForm>(`/books/${id}/edit`),
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+/** Every genre there is, by section, in the user's language. */
+export function useGenreList() {
+  const { i18n } = useTranslation()
+  return useQuery({ queryKey: ['genreList', i18n.language], queryFn: () => api<GenreListSection[]>('/genre-list'), staleTime: Infinity })
 }
 
 export function useEditions(id: number, enabled: boolean) {

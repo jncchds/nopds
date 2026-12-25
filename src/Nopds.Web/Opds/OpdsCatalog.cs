@@ -583,8 +583,10 @@ public sealed class OpdsCatalog(
 
         if (S.ShowCovers && b.Cover != CoverState.None)
         {
-            entry.Links.Add(new FeedLink(Rel.Image, R.FileUrl($"cover/{b.Id}"), "image/jpeg"));
-            entry.Links.Add(new FeedLink(Rel.Thumbnail, R.FileUrl($"thumb/{b.Id}"), "image/webp"));
+            // Clients keep covers for long, so another cover gets another URL.
+            var version = b.CoverVersion > 0 ? "?v=" + b.CoverVersion.ToString(CultureInfo.InvariantCulture) : "";
+            entry.Links.Add(new FeedLink(Rel.Image, R.FileUrl($"cover/{b.Id}{version}"), "image/jpeg"));
+            entry.Links.Add(new FeedLink(Rel.Thumbnail, R.FileUrl($"thumb/{b.Id}{version}"), "image/webp"));
         }
 
         foreach (var a in b.Authors)

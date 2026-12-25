@@ -1,9 +1,13 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.IO.Hashing;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Nopds.Conversion.Converters;
+using Nopds.Conversion.Epub;
 using Nopds.Domain.Entities;
 using Nopds.Formats;
+using Nopds.Formats.Covers;
 using Nopds.Infrastructure.Settings;
 
 namespace Nopds.Conversion;
@@ -31,19 +35,21 @@ public sealed class ConversionService
     ];
 
     private readonly string _dir;
+    private readonly CustomCovers? _covers;
     private readonly Func<ConversionSettings> _settings;
     private readonly ILogger<ConversionService> _log;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
     private readonly SemaphoreSlim _parallel = new(Math.Max(1, Environment.ProcessorCount / 2));
     private int _evicting;
 
-    public ConversionService(string cacheDir, SettingsStore settings, ILogger<ConversionService> log)
-        : this(cacheDir, () => settings.Current.Conversion, log)
+    public ConversionService(string cacheDir, SettingsStore settings, ILogger<ConversionService> log, CustomCovers covers)
+        : this(cacheDir, () => settings.Current.Conversion, log, covers)
     {
     }
 
-    public ConversionService(string cacheDir, Func<ConversionSettings> settings, ILogger<ConversionService> log)
+    public ConversionService(string cacheDir, Func<ConversionSettings> settings, ILogger<ConversionService> log, CustomCovers? covers = null)
     {
+        _covers = covers;
         _dir = Path.Combine(cacheDir, "convert");
         Directory.CreateDirectory(_dir);
         _settings = settings;
@@ -124,7 +130,9 @@ public sealed class ConversionService
             return null;
         }
 
-        var key = $"{book.Id}_{book.FileSize}.{target}";
+        // The metadata goes into the converted file, so an edited book must not get a file made before the edit.
+        var meta = CatalogMetadata(book);
+        var key = $"{book.Id}_{book.FileSize}_{Fingerprint(meta, book.Edit?.CoverFile)}.{target}";
         var path = Path.Combine(_dir, key);
         if (File.Exists(path))
         {
@@ -153,7 +161,7 @@ public sealed class ConversionService
                 using var ms = new MemoryStream();
                 await source.CopyToAsync(ms, ct);
                 var tmp = path + ".tmp";
-                var ok = await RunRouteAsync(ms.ToArray(), CatalogMetadata(book), route, tmp, ct);
+                var ok = await RunRouteAsync(ms.ToArray(), meta, route, tmp, ct);
                 if (!ok || !File.Exists(tmp))
                 {
                     return null;
@@ -176,10 +184,31 @@ public sealed class ConversionService
         return new ConvertedFile(path, target, MediaTypes.ForFormat(target));
     }
 
-    /// <summary>What the catalog knows about the book, for converters of formats without metadata of their own.</summary>
-    private static BookMetadata CatalogMetadata(Book book)
+    private static string Fingerprint(BookMetadata meta, string? coverFile) =>
+        XxHash64.HashToUInt64(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            meta.Title, meta.Authors, meta.Series, meta.Genres, meta.Lang, meta.DocDate, meta.Annotation, meta.Edited, coverFile,
+        })).ToString("x16");
+
+    /// <summary>What the catalog knows about the book: for formats without metadata of their own, and to pass on what people corrected.</summary>
+    private BookMetadata CatalogMetadata(Book book)
     {
-        var meta = new BookMetadata { Title = book.Title, Lang = book.Lang, Annotation = book.Annotation, DocDate = book.DocDate };
+        var meta = new BookMetadata
+        {
+            Title = book.Title, Lang = book.Lang, Annotation = book.Annotation, DocDate = book.DocDate, Edited = book.Edit?.Fields ?? EditedFields.None,
+        };
+        if (book.Edit?.CoverFile is { } cover)
+        {
+            if (_covers?.PathOf(cover) is { } path)
+            {
+                meta.Cover = new CoverImage(File.ReadAllBytes(path), "image/jpeg");
+            }
+            else
+            {
+                meta.Edited &= ~EditedFields.Cover;
+            }
+        }
+
         meta.Authors.AddRange(book.Authors.OrderBy(a => a.Position).Select(a => a.Author?.FullName).OfType<string>());
         meta.Series.AddRange(book.Series.Where(s => s.Series is not null).Select(s => new SeriesRef(s.Series!.Name, s.SerNo)));
         meta.Genres.AddRange(book.Genres.Where(g => g.Genre is not null).Select(g => g.Genre!.Code));
@@ -204,7 +233,7 @@ public sealed class ConversionService
                         builtIn.Convert(bytes, meta, fs);
                     }, ct);
                 }
-                else if (!await RunExternalAsync(step.External!, bytes, step.From, stepOut, timeout, ct))
+                else if (!await RunExternalAsync(step.External!, i == 0 && step.From is ("epub" or "kepub") ? EpubMetadata.Apply(bytes, meta) : bytes, step.From, stepOut, timeout, ct))
                 {
                     return false;
                 }

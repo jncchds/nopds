@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BookmarkMinus, BookmarkPlus, BookOpenText, Lock, LockOpen } from 'lucide-react'
+import { BookmarkMinus, BookmarkPlus, BookOpenText, Lock, LockOpen, Pencil } from 'lucide-react'
 import { useBook, useEditions } from '../api/hooks'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -41,7 +41,7 @@ export default function BookPage() {
 
   if (q.isLoading) return <Loading />
   if (q.error) return <ErrorBox error={q.error} />
-  const { book, convertTargets, onShelf } = q.data!
+  const { book, convertTargets, onShelf, canEdit } = q.data!
 
   const info: [string, string | undefined][] = [
     [t('book.format'), book.format.toUpperCase()],
@@ -93,6 +93,9 @@ export default function BookPage() {
                 {onShelf ? <BookmarkMinus className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
                 {onShelf ? t('book.removeShelf') : t('book.addShelf')}
               </button>
+            )}
+            {canEdit && (
+              <Link to={`/book/${book.id}/edit`} className="btn-ghost"><Pencil className="h-4 w-4" /> {t('common.edit')}</Link>
             )}
           </div>
 

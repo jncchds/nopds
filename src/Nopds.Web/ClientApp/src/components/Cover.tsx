@@ -4,20 +4,30 @@ import { useMediaBase } from '../auth/AuthContext'
 import type { BookSummary } from '../api/types'
 
 /** Book cover (lazy, cached by the browser/service worker) with a generated placeholder. */
-export function Cover({ book, size = 'thumb', className, compact }: { book: Pick<BookSummary, 'id' | 'title' | 'cover' | 'format' | 'authors'>; size?: 'thumb' | 'cover'; className?: string; compact?: boolean }) {
+export function Cover({ book, size = 'thumb', className, compact, src }: {
+  book: Pick<BookSummary, 'id' | 'title' | 'cover' | 'coverVersion' | 'format' | 'authors'>
+  size?: 'thumb' | 'cover'
+  className?: string
+  compact?: boolean
+  /** Another image than the book's current cover; null for the placeholder. */
+  src?: string | null
+}) {
   const base = useMediaBase()
-  const [failed, setFailed] = useState(book.cover === 'none')
+  // The version makes a changed cover another URL: browsers keep covers for a week.
+  const url = src !== undefined ? src : book.cover === 'none' ? null : `${base}/${size}/${book.id}${book.coverVersion ? `?v=${book.coverVersion}` : ''}`
+  const [broken, setBroken] = useState<string | null>(null)
+  const failed = url === null || broken === url
   const hue = hash(book.title) % 360
   return (
     <div className={clsx('relative aspect-[2/3] overflow-hidden rounded-md bg-accent-faint shadow-sm', className)}>
       {!failed && (
         <img
-          src={`${base}/${size}/${book.id}`}
+          src={url}
           alt=""
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => setBroken(url)}
         />
       )}
       {failed && compact && (

@@ -352,7 +352,7 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
         var rows = await ordered.Skip((page - 1) * pageSize).Take(pageSize + 1)
             .Select(b => new
             {
-                b.Id, b.LibraryId, b.RelPath, b.Title, b.FileName, b.Format, b.FileSize, b.Lang, b.DocDate, b.RegisteredAt, b.Annotation, b.Cover, b.DupGroupKey,
+                b.Id, b.LibraryId, b.RelPath, b.Title, b.FileName, b.Format, b.FileSize, b.Lang, b.DocDate, b.RegisteredAt, b.Annotation, b.Cover, b.CoverVersion, b.DupGroupKey,
             })
             .ToListAsync(ct);
         var hasNext = rows.Count > pageSize;
@@ -396,7 +396,8 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
             related.Series.GetValueOrDefault(r.Id) ?? [],
             related.Genres.GetValueOrDefault(r.Id) ?? [],
             editions.GetValueOrDefault(r.DupGroupKey, 1),
-            uploads.GetValueOrDefault((r.LibraryId, r.RelPath)))).ToList();
+            uploads.GetValueOrDefault((r.LibraryId, r.RelPath)),
+            r.CoverVersion)).ToList();
         return new Page<BookSummary>(items, page, pageSize, hasNext, total);
     }
 
@@ -440,12 +441,21 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
     public Task<long[]> BooksByKoreaderHashAsync(Scope scope, string hash, CancellationToken ct = default) =>
         Visible(scope).Where(b => b.KoreaderHash == hash).OrderBy(b => b.Id).Select(b => b.Id).ToArrayAsync(ct);
 
-    /// <summary>Loads the entity with its library for file access, honoring the scope.</summary>
-    public Task<Book?> BookEntityAsync(Scope scope, long id, CancellationToken ct = default) =>
-        Visible(scope).Include(b => b.Library).Include(b => b.Authors.OrderBy(a => a.Position)).ThenInclude(a => a.Author)
+    /// <summary>Loads the entity with its library and corrections for file access, honoring the scope.</summary>
+    public async Task<Book?> BookEntityAsync(Scope scope, long id, CancellationToken ct = default)
+    {
+        var book = await Visible(scope).Include(b => b.Library).Include(b => b.Authors.OrderBy(a => a.Position)).ThenInclude(a => a.Author)
             .Include(b => b.Series).ThenInclude(s => s.Series).Include(b => b.Genres).ThenInclude(g => g.Genre)
             .AsSplitQuery()
             .FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (book is not null)
+        {
+            book.Edit = await db.BookEdits.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.LibraryId == book.LibraryId && e.RelPath == book.RelPath && e.EntryName == book.EntryName, ct);
+        }
+
+        return book;
+    }
 
     public async Task<BookSummary?> RandomBookAsync(Scope scope, CancellationToken ct = default)
     {

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Nopds.Domain.Entities;
 using Nopds.Infrastructure.Identity;
 
@@ -21,6 +23,12 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<Upload> Uploads => Set<Upload>();
+    public DbSet<BookEdit> BookEdits => Set<BookEdit>();
+
+    /// <summary>Values are replaced as a whole, never changed in place, so comparing references is enough.</summary>
+    private static readonly ValueConverter<BookFields, string> BookFieldsJson = new(
+        v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+        v => JsonSerializer.Deserialize<BookFields>(v, JsonSerializerOptions.Default)!);
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -74,6 +82,7 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.Property(x => x.DocDate).HasMaxLength(32);
             e.Property(x => x.Lang).HasMaxLength(16);
             e.Property(x => x.KoreaderHash).HasMaxLength(32);
+            e.Ignore(x => x.Edit);
 
             e.HasIndex(x => new { x.LibraryId, x.RelPath, x.EntryName }).IsUnique().AreNullsDistinct(false);
             e.HasIndex(x => x.CatalogId);
@@ -177,6 +186,18 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.HasIndex(x => x.UserId);
             e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<BookEdit>(e =>
+        {
+            e.Property(x => x.RelPath).HasMaxLength(2048);
+            e.Property(x => x.EntryName).HasMaxLength(1024);
+            e.Property(x => x.CoverFile).HasMaxLength(64);
+            e.Property(x => x.Values).HasColumnType("jsonb").HasConversion(BookFieldsJson);
+            e.Property(x => x.Original).HasColumnType("jsonb").HasConversion(BookFieldsJson);
+            e.Ignore(x => x.Merged);
+            e.HasIndex(x => new { x.LibraryId, x.RelPath, x.EntryName }).IsUnique().AreNullsDistinct(false);
+            e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Setting>(e =>

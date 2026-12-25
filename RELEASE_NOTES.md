@@ -19,6 +19,9 @@
 - feat: PDFs open in the web reader — contents, zoom with fit to width, selectable text, page turning by keys, buttons and swipes, dark pages in the dark theme; big files load only the parts being read
 - feat: the page of a PDF is saved and syncs with KOReader both ways
 - note: the first scan after this update reads the PDFs already in the library once more to pick up titles and authors
+- feat: correct a book's title, authors, series, genres, language, date, annotation and cover from its page — admins for every book, uploaders for their own uploads; each field can go back to the file's value
+- feat: corrections survive rescans, changed files and books that disappear and return, and are used by search, duplicates, OPDS, the Telegram bot and converted downloads; book files and original downloads stay as they are
+- note: corrections are kept in the database and uploaded covers in `custom-covers` in the data folder; include both in backups
 - fix: OPDS and the web API no longer tell the names of authors, series and genres that only have books the caller may not see
 
 ## v0.1.5 — 2026-10-16

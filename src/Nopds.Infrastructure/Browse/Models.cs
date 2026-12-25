@@ -98,7 +98,8 @@ public sealed record BookSummary(
     IReadOnlyList<SeriesInfo> Series,
     IReadOnlyList<GenreRef> Genres,
     int Editions,
-    UploadInfo? Upload = null);
+    UploadInfo? Upload = null,
+    int CoverVersion = 0);
 
 /// <summary>Set for books that came from a user upload.</summary>
 /// <param name="Mine">The caller uploaded it (and may change its privacy).</param>
