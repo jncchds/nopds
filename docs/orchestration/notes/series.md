@@ -14,3 +14,6 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 ## Progress
 - 2026-12-25: plan, common.md and T1 brief pushed; draft PR #2 opened.
 - 2026-12-25: T1 started, branch task/01-reading-fixes.
+- 2026-12-25: T1 merged (18a7c43), PR tests run in `.github/workflows/tests.yml`. Real KOReader not tried. For T6: MOBI with one huge section opens slowly (11-40 s). For T9: npm reports 17 advisories (2 critical).
+- Disk is tight (5 GB free on 2026-12-25; acopy's e2e stack was running): check df before each task.
+- 2026-12-25: T2 started.
