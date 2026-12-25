@@ -23,3 +23,5 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T4 started. It waits for the user's OK on the edit form mockup.
 - 2026-12-25: T4 merged (47104bf); the user liked the edit form mockup. Edits live in table book_edits and <DataDir>/custom-covers: T9's backup section needs both. External converters that read FB2 etc. directly don't get edits.
 - 2026-12-25: T5 started. It waits for the user's OK on a mockup.
+- 2026-12-25: T5 merged (e314b0d); the user approved the mockup ("Yes, build it"). ReadingState.Finished only means the position is the end; use BookStatus. The bot's "want to read" button and the file size alignment on list cards were not seen running: T9 looks at both.
+- 2026-12-25: T6 started. It waits for the user's OK on a mockup.
