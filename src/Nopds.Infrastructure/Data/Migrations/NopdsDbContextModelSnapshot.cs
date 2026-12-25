@@ -435,6 +435,40 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.ToTable("book_series", (string)null);
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.BookStatus", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<bool>("ByHand")
+                        .HasColumnType("boolean")
+                        .HasColumnName("by_hand");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.HasKey("UserId", "BookId")
+                        .HasName("pk_book_statuses");
+
+                    b.HasIndex("BookId")
+                        .HasDatabaseName("ix_book_statuses_book_id");
+
+                    b.HasIndex("UserId", "Status", "ChangedAt")
+                        .HasDatabaseName("ix_book_statuses_user_id_status_changed_at");
+
+                    b.ToTable("book_statuses", (string)null);
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Catalog", b =>
                 {
                     b.Property<long>("Id")
@@ -833,6 +867,72 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.ToTable("settings", (string)null);
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.Shelf", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_key");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shelves");
+
+                    b.HasIndex("UserId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shelves_user_id_name_key");
+
+                    b.ToTable("shelves", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.ShelfBook", b =>
+                {
+                    b.Property<long>("ShelfId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shelf_id");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("ShelfId", "BookId")
+                        .HasName("pk_shelf_books");
+
+                    b.HasIndex("BookId")
+                        .HasDatabaseName("ix_shelf_books_book_id");
+
+                    b.ToTable("shelf_books", (string)null);
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Upload", b =>
                 {
                     b.Property<long>("Id")
@@ -1155,6 +1255,25 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Series");
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.BookStatus", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_statuses_books_book_id");
+
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_statuses_users_user_id");
+
+                    b.Navigation("Book");
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Catalog", b =>
                 {
                     b.HasOne("Nopds.Domain.Entities.Library", "Library")
@@ -1214,6 +1333,37 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_refresh_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.Shelf", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shelves_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.ShelfBook", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shelf_books_books_book_id");
+
+                    b.HasOne("Nopds.Domain.Entities.Shelf", "Shelf")
+                        .WithMany("Books")
+                        .HasForeignKey("ShelfId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shelf_books_shelves_shelf_id");
+
+                    b.Navigation("Book");
+
+                    b.Navigation("Shelf");
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Upload", b =>
                 {
                     b.HasOne("Nopds.Domain.Entities.Library", "Library")
@@ -1252,6 +1402,11 @@ namespace Nopds.Infrastructure.Data.Migrations
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.Series", b =>
+                {
+                    b.Navigation("Books");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.Shelf", b =>
                 {
                     b.Navigation("Books");
                 });

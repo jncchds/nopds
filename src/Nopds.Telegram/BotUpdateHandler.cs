@@ -6,11 +6,13 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nopds.Conversion;
+using Nopds.Domain.Entities;
 using Nopds.Domain.Text;
 using Nopds.Formats;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Identity;
+using Nopds.Infrastructure.Reading;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
 using Nopds.Scanner;
@@ -327,6 +329,9 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             case "b" when p.Length == 2:
                 await BookCardAsync(bot, chat, sp, caller, long.Parse(p[1]), ct);
                 break;
+            case "w" when p.Length == 3:
+                await SetWantAsync(bot, chat, messageId, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
+                break;
             case "d" when p.Length == 3:
                 await SendBookAsync(bot, chat, sp, caller, long.Parse(p[1]), p[2], ct);
                 break;
@@ -431,9 +436,20 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             html.Append("\n\n").Append(WebUtility.HtmlEncode(Trim(b.Annotation, 700)));
         }
 
+        await bot.SendMessage(chat, html.ToString(), parseMode: ParseMode.Html, replyMarkup: CardKeyboard(caller, b, conversion), cancellationToken: ct);
+    }
+
+    private static InlineKeyboardMarkup CardKeyboard(Caller caller, BookSummary b, ConversionService conversion)
+    {
         var buttons = new List<InlineKeyboardButton> { InlineKeyboardButton.WithCallbackData($"⬇ {b.Format.ToUpperInvariant()}", $"d:{b.Id}:-") };
         buttons.AddRange(conversion.TargetsFor(b.Format).Select(f => InlineKeyboardButton.WithCallbackData($"⬇ {f.ToUpperInvariant()}", $"d:{b.Id}:{f}")));
         var rows = new List<InlineKeyboardButton[]> { buttons.ToArray() };
+        if (caller.User is not null)
+        {
+            var wanted = b.Reading?.Status == ReadingStatus.WantToRead;
+            rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, wanted ? "tg.unwant" : "tg.want"), $"w:{b.Id}:{(wanted ? 0 : 1)}")]);
+        }
+
         foreach (var a in b.Authors.Take(2))
         {
             rows.Add([InlineKeyboardButton.WithCallbackData($"👤 {Trim(a.Name, 40)}", $"a:{a.Id}:1")]);
@@ -444,7 +460,25 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             rows.Add([InlineKeyboardButton.WithCallbackData($"📚 {Trim(s.Name, 40)}", $"s:{s.Id}:1")]);
         }
 
-        await bot.SendMessage(chat, html.ToString(), parseMode: ParseMode.Html, replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
+        return new InlineKeyboardMarkup(rows);
+    }
+
+    /// <summary>Puts the book on the user's "want to read" list or takes it off, and shows that on the card's button.</summary>
+    private async Task SetWantAsync(ITelegramBotClient bot, long chat, int messageId, IServiceProvider sp, Caller caller, long id, bool want, CancellationToken ct)
+    {
+        var catalog = sp.GetRequiredService<CatalogService>();
+        if (caller.User is not { } user || !await catalog.CanSeeBookAsync(caller.Scope, id, ct))
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        var shelves = sp.GetRequiredService<UserShelves>();
+        await (want ? shelves.SetStatusAsync(user.Id, id, ReadingStatus.WantToRead, ct) : shelves.UnplanAsync(user.Id, id, ct));
+        if (await catalog.BookAsync(caller.Scope, id, ct) is { } book)
+        {
+            await bot.EditMessageReplyMarkup(chat, messageId, CardKeyboard(caller, book, sp.GetRequiredService<ConversionService>()), cancellationToken: ct);
+        }
     }
 
     private async Task SendBookAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, string format, CancellationToken ct)

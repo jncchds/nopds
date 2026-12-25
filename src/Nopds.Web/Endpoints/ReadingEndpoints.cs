@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Nopds.Domain.Entities;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
+using Nopds.Infrastructure.Reading;
 using Nopds.Web.Auth;
 using Nopds.Web.Infrastructure;
 
@@ -14,9 +15,14 @@ public static class ReadingEndpoints
     public sealed record ProgressDto(long BookId, string? Location, string? KoreaderPosition, double Progress, bool Finished, DateTimeOffset? UpdatedAt);
 
     /// <summary>See <see cref="ReadingProgress.WebUpdate"/>; without a session the save is unconditional.</summary>
-    public sealed record ProgressUpdate(string? Location, double? Progress, bool? Finished, string? Session = null, DateTimeOffset? Base = null, string? KoreaderPosition = null);
+    /// <param name="Age">Milliseconds since the page was turned.</param>
+    public sealed record ProgressUpdate(string? Location, double? Progress, bool? Finished, string? Session = null, DateTimeOffset? Base = null, string? KoreaderPosition = null, double? Age = null);
 
+    /// <param name="Finished">The book's status is "finished".</param>
     public sealed record ShelfItem(BookSummary Book, double Progress, bool Finished, DateTimeOffset LastOpenedAt);
+
+    /// <summary>30 days in milliseconds.</summary>
+    private const double MaxAge = 30 * 86_400_000d;
 
     public static void MapReadingEndpoints(this IEndpointRouteBuilder api)
     {
@@ -29,7 +35,7 @@ public static class ReadingEndpoints
             var q = db.ReadingStates.AsNoTracking().Where(r => r.UserId == user.Id);
             if (unfinished == true)
             {
-                q = q.Where(r => !r.Finished);
+                q = q.Where(r => db.BookStatuses.Any(s => s.UserId == r.UserId && s.BookId == r.BookId && s.Status == ReadingStatus.Reading));
             }
 
             var states = await q.OrderByDescending(r => r.LastOpenedAt).Skip((p - 1) * size).Take(size + 1).ToListAsync(ct);
@@ -40,7 +46,7 @@ public static class ReadingEndpoints
             {
                 if (await catalog.BookAsync(scope, s.BookId, ct) is { } book)
                 {
-                    items.Add(new ShelfItem(book, s.Progress, s.Finished, s.LastOpenedAt));
+                    items.Add(new ShelfItem(book, s.Progress, book.Reading?.Status == ReadingStatus.Finished, s.LastOpenedAt));
                 }
             }
 
@@ -58,15 +64,15 @@ public static class ReadingEndpoints
             return Results.NoContent();
         });
 
-        g.MapDelete("/{bookId:long}", async (long bookId, CurrentUser user, NopdsDbContext db, CancellationToken ct) =>
+        g.MapDelete("/{bookId:long}", async (long bookId, CurrentUser user, UserShelves shelves, CancellationToken ct) =>
         {
-            await db.ReadingStates.Where(r => r.UserId == user.Id && r.BookId == bookId).ExecuteDeleteAsync(ct);
+            await shelves.ForgetHistoryAsync(user.Id!.Value, bookId, ct);
             return Results.NoContent();
         });
 
-        g.MapDelete("", async (CurrentUser user, NopdsDbContext db, CancellationToken ct) =>
+        g.MapDelete("", async (CurrentUser user, UserShelves shelves, CancellationToken ct) =>
         {
-            await db.ReadingStates.Where(r => r.UserId == user.Id).ExecuteDeleteAsync(ct);
+            await shelves.ForgetHistoryAsync(user.Id!.Value, null, ct);
             return Results.NoContent();
         });
 
@@ -97,7 +103,8 @@ public static class ReadingEndpoints
             }
 
             var (saved, current) = await reading.SaveWebAsync(user.Id!.Value, bookId,
-                new ReadingProgress.WebUpdate(req.Location, req.Progress, req.Finished, req.Session, req.Base, req.KoreaderPosition), ct);
+                new ReadingProgress.WebUpdate(req.Location, req.Progress, req.Finished, req.Session, req.Base, req.KoreaderPosition,
+                    TimeSpan.FromMilliseconds(req.Age is >= 0 and <= MaxAge ? req.Age.Value : 0)), ct);
             return Results.Json(ToDto(bookId, current), statusCode: saved ? StatusCodes.Status200OK : StatusCodes.Status409Conflict);
         });
     }

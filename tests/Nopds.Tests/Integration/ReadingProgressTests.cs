@@ -19,6 +19,7 @@ public sealed class ReadingFixture : AppFixture
     public string EpubHash { get; private set; } = "";
     public string Fb2Hash { get; private set; } = "";
     public int SecondLibrary { get; private set; }
+    public HttpClient? Admin { get; private set; }
 
     private readonly SemaphoreSlim _once = new(1);
     private bool _ready;
@@ -33,7 +34,7 @@ public sealed class ReadingFixture : AppFixture
                 return;
             }
 
-            var admin = await AdminClientAsync();
+            var admin = Admin = await AdminClientAsync();
             foreach (var (name, files) in new[] { ("one", new[] { "mirer.epub", "262001.fb2" }), ("two", ["mirer.epub"]) })
             {
                 var dir = Path.Combine(Root, "reading", name);
@@ -68,7 +69,8 @@ public sealed class ReadingFixture : AppFixture
     public async Task<(HttpClient Web, HttpClient Koreader)> UserAsync(string name, int[]? libraries = null)
     {
         await PrepareAsync();
-        var admin = await AdminClientAsync();
+        // One sign-in for all tests: the server limits them per minute.
+        var admin = Admin!;
         (await admin.PostAsJsonAsync("/api/v1/admin/users", new { userName = name, password = "secret-1", allLibraries = libraries is null, allowedLibraryIds = libraries }))
             .EnsureSuccessStatusCode();
         var web = await ClientAsync(name, "secret-1");
