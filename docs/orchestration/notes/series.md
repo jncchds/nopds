@@ -31,3 +31,5 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T7 scope grew: the user asked for a Google account (OAuth) as an alternative to SMTP settings ("yes, I want Google OAuth as alternative to SMTP settings"). T8 uses Nopds.Mail (Mailer.Available / Mailer.SendAsync) for both ways.
 - 2026-12-25: T7 merged (31f4633); the user approved both mockups. For T9: backup docs must name the Data Protection keys too (without them the mail password and Google connection must be entered again). Not tried: real Google, Gmail, Amazon, Telegram; the steps are in the README.
 - 2026-12-25: T8 started. It waits for the user's OK on a mockup.
+- 2026-12-26: T8 merged (b80c7a2); the user approved the mockup. Mails about new books need the library's address (PublicUrl) in the mail settings, also with SMTP. Not tried: real Telegram and mail servers.
+- 2026-12-26: T9 (last task) started. After its merge: put docs/orchestration/pr-description.md on PR #2, tell the user, and mark the PR ready only when they say so.
