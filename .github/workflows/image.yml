@@ -124,6 +124,17 @@ jobs:
           docker compose up -d --no-build --wait
           node docker/check/check.mjs restored
 
+      - name: Restore over a running installation
+        run: |
+          docker compose stop nopds
+          docker compose up -d --wait postgres
+          docker compose exec -T postgres dropdb -U nopds --if-exists --force nopds
+          docker compose exec -T postgres createdb -U nopds nopds
+          docker compose exec -T postgres pg_restore -U nopds -d nopds < nopds.dump
+          docker compose run --rm -T --no-deps --entrypoint tar nopds -C /data -xzf - < nopds-data.tgz
+          docker compose up -d --no-build --wait
+          node docker/check/check.mjs restored
+
       - name: Lose the keys
         run: |
           docker compose exec -T nopds rm -r /data/keys /data/jwt.key

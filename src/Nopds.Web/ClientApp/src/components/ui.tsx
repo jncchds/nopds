@@ -89,6 +89,11 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
+  // A dialog removed while it is open does not give the focus back by itself.
+  const [before] = useState(() => document.activeElement)
+  useEffect(() => () => {
+    if (before instanceof HTMLElement) before.focus({ preventScroll: true })
+  }, [before])
   useEffect(() => {
     const d = ref.current
     if (!d) return
