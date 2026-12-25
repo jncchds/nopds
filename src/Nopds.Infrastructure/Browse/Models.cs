@@ -22,6 +22,8 @@ public enum BookSort
     Title,
     Added,
     SeriesNumber,
+
+    /// <summary>For the history, a status or a shelf: last opened, changed or added first.</summary>
     Shelf,
 }
 
@@ -45,6 +47,15 @@ public sealed record BookQuery
 
     /// <summary>Books on this user's shelf (opened or downloaded).</summary>
     public Guid? ShelfOf { get; init; }
+
+    /// <summary>Books with this status for the scope's user.</summary>
+    public ReadingStatus? Status { get; init; }
+
+    /// <summary>Books on this shelf of the scope's user; nothing for anybody else's shelf.</summary>
+    public long? OnShelf { get; init; }
+
+    /// <summary>A user's own list shows exactly the editions put there, also when duplicates are hidden.</summary>
+    public bool IsPersonal => ShelfOf is not null || Status is not null || OnShelf is not null;
 
     /// <summary>Filter by the book's declared language (e.g. "uk").</summary>
     public string? BookLanguage { get; init; }
@@ -99,7 +110,25 @@ public sealed record BookSummary(
     IReadOnlyList<GenreRef> Genres,
     int Editions,
     UploadInfo? Upload = null,
-    int CoverVersion = 0);
+    int CoverVersion = 0,
+    ReadingInfo? Reading = null);
+
+/// <summary>The caller's status and progress, on books where they have either.</summary>
+/// <param name="Progress">0..1 fraction read.</param>
+public sealed record ReadingInfo(ReadingStatus Status, double Progress);
+
+/// <summary>What it takes to show a small cover.</summary>
+public sealed record CoverRef(long Id, string Title, string Format, CoverState Cover, int CoverVersion);
+
+/// <param name="Books">Only books the user can see now.</param>
+/// <param name="Covers">The last few books.</param>
+public sealed record BookListInfo(int Books, IReadOnlyList<CoverRef> Covers);
+
+/// <param name="Contains">Whether the book asked about is on the shelf.</param>
+public sealed record ShelfInfo(long Id, string Name, int Books, IReadOnlyList<CoverRef> Covers, bool Contains = false);
+
+/// <summary>A user's lists: every status (also empty ones), the history and the shelves in the user's order.</summary>
+public sealed record ShelfOverview(IReadOnlyDictionary<ReadingStatus, BookListInfo> Statuses, BookListInfo History, IReadOnlyList<ShelfInfo> Shelves);
 
 /// <summary>Set for books that came from a user upload.</summary>
 /// <param name="Mine">The caller uploaded it (and may change its privacy).</param>

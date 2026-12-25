@@ -44,7 +44,10 @@ export function useReaderProgress(bookId: number) {
     const closing = saver.current?.flush(true)
     saver.current = null
     setElsewhere(null)
-    void closing?.then(() => qc.invalidateQueries({ queryKey: ['shelf'] }))
+    void closing?.then(() => {
+      // Reading may have changed the book's status, which most lists show.
+      for (const key of ['shelf', 'shelves', 'books', 'book']) void qc.invalidateQueries({ queryKey: [key] })
+    })
   }, [qc])
 
   const accept = useCallback(() => {

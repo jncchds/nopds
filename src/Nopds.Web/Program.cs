@@ -185,6 +185,7 @@ var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapBrowseEndpoints();
 api.MapReadingEndpoints();
+api.MapShelfEndpoints();
 api.MapUploadEndpoints(nopds.UploadMaxMegabytes);
 api.MapBookEditEndpoints();
 api.MapAdminEndpoints();

@@ -19,6 +19,9 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
     public DbSet<Series> Series => Set<Series>();
     public DbSet<BookSeries> BookSeries => Set<BookSeries>();
     public DbSet<ReadingState> ReadingStates => Set<ReadingState>();
+    public DbSet<BookStatus> BookStatuses => Set<BookStatus>();
+    public DbSet<Shelf> Shelves => Set<Shelf>();
+    public DbSet<ShelfBook> ShelfBooks => Set<ShelfBook>();
     public DbSet<KoreaderProgress> KoreaderProgress => Set<KoreaderProgress>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Setting> Settings => Set<Setting>();
@@ -155,6 +158,29 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.Property(x => x.Location).HasMaxLength(2048);
             e.Property(x => x.ProgressSession).HasMaxLength(64);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BookStatus>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.BookId });
+            e.HasIndex(x => new { x.UserId, x.Status, x.ChangedAt });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Shelf>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(Shelf.MaxName);
+            e.Property(x => x.NameKey).HasMaxLength(Shelf.MaxName);
+            e.HasIndex(x => new { x.UserId, x.NameKey }).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ShelfBook>(e =>
+        {
+            e.HasKey(x => new { x.ShelfId, x.BookId });
+            e.HasOne(x => x.Shelf).WithMany(x => x.Books).HasForeignKey(x => x.ShelfId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
         });
 

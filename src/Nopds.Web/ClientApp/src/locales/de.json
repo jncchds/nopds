@@ -33,7 +33,7 @@
     "menu": "Menü",
     "series": "Serien",
     "settings": "Einstellungen",
-    "shelf": "Mein Bücherregal",
+    "shelf": "Meine Regale",
     "skip": "Zum Inhalt springen",
     "upload": "Hochladen"
   },
@@ -84,7 +84,9 @@
   },
   "sort": {
     "added": "Neueste zuerst",
-    "title": "Nach Titel"
+    "title": "Nach Titel",
+    "label": "Sortierung",
+    "latest": "Neueste zuerst"
   },
   "alphabet": {
     "all": "Alle",
@@ -96,7 +98,6 @@
     "other": "Andere"
   },
   "book": {
-    "addShelf": "Ins Regal",
     "added": "Hinzugefügt",
     "annotation": "Beschreibung",
     "convert": "Als {{format}} herunterladen",
@@ -107,7 +108,6 @@
     "format": "Format",
     "language": "Sprache",
     "read": "Lesen",
-    "removeShelf": "Aus dem Regal entfernen",
     "size": "Größe",
     "unknownAuthor": "Unbekannter Autor",
     "uploadedBy": "Hochgeladen von"
@@ -171,9 +171,55 @@
     "root": "Bibliothek"
   },
   "shelf": {
-    "clear": "Regal leeren",
-    "confirmClear": "Alle Bücher aus dem Regal entfernen? Der Lesefortschritt geht verloren.",
-    "empty": "Hier erscheinen Bücher, die du herunterlädst oder liest."
+    "clear": "Verlauf leeren",
+    "confirmClear": "Alle Bücher aus dem Verlauf entfernen? Die Lesepositionen gehen verloren. Geplante und gelesene Bücher und Regale bleiben.",
+    "confirmRemove": "Dieses Buch aus dem Verlauf entfernen? Die Leseposition geht verloren.",
+    "empty": "Hier erscheinen heruntergeladene oder gelesene Bücher.",
+    "hint": "Geöffnet und heruntergeladen",
+    "remove": "Aus dem Verlauf entfernen",
+    "title": "Verlauf"
+  },
+  "shelves": {
+    "actions": "Aktionen für „{{name}}“",
+    "add": "Hinzufügen",
+    "confirmDelete": "Regal „{{name}}“ löschen? Die Bücher bleiben in der Bibliothek.",
+    "create": "Neues Regal",
+    "delete": "Regal löschen",
+    "empty": "Leer",
+    "emptyHint": "Dieses Regal ist leer. Füge Bücher über ihre Seite oder Karte hinzu.",
+    "errors": {
+      "nameInvalid": "Gib einen Namen mit bis zu 100 Zeichen ein.",
+      "nameTaken": "Du hast bereits ein Regal mit diesem Namen.",
+      "shelfFull": "Das Regal ist voll: Es fasst bis zu 5000 Bücher.",
+      "tooManyShelves": "Du kannst bis zu 100 Regale haben."
+    },
+    "label": "Regale",
+    "moveDown": "Nach unten",
+    "moveUp": "Nach oben",
+    "name": "Name",
+    "new": "Neues Regal…",
+    "no": {
+      "finished": "Hier erscheinen gelesene Bücher.",
+      "reading": "Hier erscheinen Bücher, die du gerade liest.",
+      "wantToRead": "Markiere ein Buch mit „Möchte ich lesen“, dann erscheint es hier."
+    },
+    "noneYet": "Du hast noch keine Regale. Lege hier oder bei einem Buch eines an.",
+    "own": "Deine Regale",
+    "private": "Nur du siehst deine Regale und deinen Lesestatus.",
+    "rename": "Umbenennen",
+    "select": "Auswählen",
+    "selectAll": "Alle angezeigten auswählen",
+    "takeOff": "Aus dem Regal entfernen",
+    "selected_one": "{{count}} ausgewählt",
+    "selected_other": "{{count}} ausgewählt"
+  },
+  "status": {
+    "control": "Status und Regale",
+    "finished": "Gelesen",
+    "label": "Status",
+    "none": "Kein Status",
+    "reading": "Lese ich gerade",
+    "wantToRead": "Möchte ich lesen"
   },
   "reader": {
     "darkPages": "Dunkle Seiten",

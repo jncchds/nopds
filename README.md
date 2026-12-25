@@ -31,14 +31,15 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - Downloads as original, zipped or converted, with real UTF-8 file names
 
 **Clients**
-- **OPDS 1.2** (Atom) and **OPDS 2.0** (JSON) catalogs: by folders, titles, authors, series, genres, new books, bookshelf, search (OpenSearch), duplicate facets
+- **OPDS 1.2** (Atom) and **OPDS 2.0** (JSON) catalogs: by folders, titles, authors, series, genres, new books, bookshelf, your statuses and shelves, search (OpenSearch), duplicate facets
 - Readers authenticate with HTTP Basic or a **personal feed link** (`/opds/t/<token>/`) for apps without login support
 - **KOReader progress sync** (kosync-compatible), both ways with the web reader for EPUB and PDF
 - Optional **Telegram bot**: search, book cards, file delivery, book uploads; users link their Telegram account from **Settings** with a one-time deep link (QR code for linking from a phone), no Telegram user name needed
 
 **Web app**
 - Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; search by words from title, author and series in any order, forgiving typos (the same on the web, in OPDS and in the Telegram bot); language and format filters
-- Bookshelf with "continue reading"
+- **Read status** for every book (want to read, reading, finished), set by hand or by reading on the web and in KOReader, with "continue reading" on the home page
+- Private **shelves** you name and order yourself, with any book on any number of them; the history of opened and downloaded books keeps itself
 - UI in **Ukrainian, English, Polish, German**, following the system language by default (Russian and Belarusian fall back to Ukrainian, others to English)
 - Light and dark themes, installable **PWA** with offline covers and recently opened books (PDFs up to 5 MB)
 - Admin: libraries (with a server folder picker), scans, settings, users with per-library access, logs
@@ -78,6 +79,18 @@ Mount more folders (read-only) in `docker-compose.yml` to add more libraries.
 | KOReader progress sync     | Custom sync server `http://<host>:8080/kosync`, your user name and the sync password set in **Settings** |
 
 Any OPDS 1.2 client should work (KOReader, Moon+ Reader, FBReader, Librera, …); OPDS 2.0 is supported by newer apps such as Thorium and Readest.
+
+### Read status and shelves
+
+Set a status or put a book on shelves from its page or card. Reading changes the status too:
+
+- The first position saved in a book, or one further on than the last, makes it "reading"; the end makes it "finished". Opening or downloading a book changes nothing.
+- A status you chose stays when a device sends an old position again, or a newer one from before it synced. Reading on after that counts as reading again.
+- Removing a book from the history also ends its "reading" status; "want to read", "finished" and shelves stay.
+
+Up to 100 shelves with 5000 books each. Statuses and shelves are visible only to their owner; books you lose access to
+disappear from them and return with the access. In OPDS they are under **My shelves** (`/opds/shelves/`, `/opds/v2/shelves/`)
+for signed-in readers and personal feed links. In the Telegram bot, a book's card has a button for "want to read".
 
 ### Progress between the web reader and KOReader
 

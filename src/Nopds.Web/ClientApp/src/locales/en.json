@@ -33,7 +33,7 @@
     "menu": "Menu",
     "series": "Series",
     "settings": "Settings",
-    "shelf": "My bookshelf",
+    "shelf": "My shelves",
     "skip": "Skip to content",
     "upload": "Upload"
   },
@@ -84,7 +84,9 @@
   },
   "sort": {
     "added": "Newest first",
-    "title": "By title"
+    "title": "By title",
+    "label": "Sorting",
+    "latest": "Latest first"
   },
   "alphabet": {
     "all": "All",
@@ -96,7 +98,6 @@
     "other": "Other"
   },
   "book": {
-    "addShelf": "Add to shelf",
     "added": "Added",
     "annotation": "Annotation",
     "convert": "Download as {{format}}",
@@ -107,7 +108,6 @@
     "format": "Format",
     "language": "Language",
     "read": "Read",
-    "removeShelf": "Remove from shelf",
     "size": "Size",
     "unknownAuthor": "Unknown author",
     "uploadedBy": "Uploaded by"
@@ -171,9 +171,55 @@
     "root": "Library"
   },
   "shelf": {
-    "clear": "Clear shelf",
-    "confirmClear": "Remove all books from your shelf? Reading progress will be lost.",
-    "empty": "Books you download or read appear here."
+    "clear": "Clear history",
+    "confirmClear": "Remove all books from the history? Your place in them will be lost. Plans, finished books and shelves stay.",
+    "confirmRemove": "Remove this book from the history? Your place in it will be lost.",
+    "empty": "Books you download or read appear here.",
+    "hint": "Opened and downloaded",
+    "remove": "Remove from history",
+    "title": "History"
+  },
+  "shelves": {
+    "actions": "Actions for “{{name}}”",
+    "add": "Add",
+    "confirmDelete": "Delete the shelf “{{name}}”? Its books stay in the library.",
+    "create": "New shelf",
+    "delete": "Delete shelf",
+    "empty": "Empty",
+    "emptyHint": "This shelf is empty. Add books from their page or card.",
+    "errors": {
+      "nameInvalid": "Enter a name of up to 100 characters.",
+      "nameTaken": "You already have a shelf with this name.",
+      "shelfFull": "This shelf is full: it holds up to 5000 books.",
+      "tooManyShelves": "You can have up to 100 shelves."
+    },
+    "label": "Shelves",
+    "moveDown": "Move down",
+    "moveUp": "Move up",
+    "name": "Name",
+    "new": "New shelf…",
+    "no": {
+      "finished": "Books you finish appear here.",
+      "reading": "Books you are reading appear here.",
+      "wantToRead": "Mark a book as “Want to read” and it appears here."
+    },
+    "noneYet": "You have no shelves yet. Make one here or from a book.",
+    "own": "Your shelves",
+    "private": "Only you see your shelves and reading status.",
+    "rename": "Rename",
+    "select": "Select",
+    "selectAll": "Select all shown",
+    "takeOff": "Remove from shelf",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected"
+  },
+  "status": {
+    "control": "Status and shelves",
+    "finished": "Finished",
+    "label": "Status",
+    "none": "No status",
+    "reading": "Reading",
+    "wantToRead": "Want to read"
   },
   "reader": {
     "darkPages": "Dark pages",

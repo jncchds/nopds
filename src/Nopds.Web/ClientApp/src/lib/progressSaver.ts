@@ -12,6 +12,8 @@ export interface SaveRequest extends ReaderPosition {
   session: string
   /** `updatedAt` of the position this reader last knew. */
   base?: string
+  /** Milliseconds since the page was turned: a late save must not undo a status chosen meanwhile. */
+  age: number
 }
 
 /** `saved: false` means another reader has moved on; `current` is its position. */
@@ -36,6 +38,8 @@ export class ProgressSaver {
   private readonly options: Options
   private base?: string
   private pending?: ReaderPosition
+  /** When the pending position was reached. */
+  private movedAt = 0
   private conflict?: Progress
   private sending?: Promise<void>
   private timer?: ReturnType<typeof setTimeout>
@@ -47,6 +51,7 @@ export class ProgressSaver {
 
   moved(position: ReaderPosition) {
     this.pending = position
+    this.movedAt = Date.now()
     if (!this.conflict) this.schedule(this.options.delay ?? 1500)
   }
 
@@ -57,7 +62,7 @@ export class ProgressSaver {
     if (!this.pending || this.conflict) return this.sending
     const position = this.pending
     this.pending = undefined
-    const sending = this.send(position, closing).finally(() => {
+    const sending = this.send(position, this.movedAt, closing).finally(() => {
       if (this.sending === sending) this.sending = undefined
     })
     this.sending = sending
@@ -66,6 +71,7 @@ export class ProgressSaver {
 
   /** The user stays here: this position replaces the newer one. */
   keep() {
+    this.movedAt = Date.now()
     this.base = this.conflict?.updatedAt ?? this.base
     this.conflict = undefined
     return this.flush()
@@ -83,9 +89,9 @@ export class ProgressSaver {
     this.timer = setTimeout(() => void this.flush(), delay)
   }
 
-  private async send(position: ReaderPosition, closing: boolean) {
+  private async send(position: ReaderPosition, movedAt: number, closing: boolean) {
     try {
-      const { saved, current } = await this.options.send({ ...position, session: this.session, base: this.base }, closing)
+      const { saved, current } = await this.options.send({ ...position, session: this.session, base: this.base, age: Math.max(0, Date.now() - movedAt) }, closing)
       if (saved) {
         this.base = current.updatedAt
       } else if (!this.conflict) {

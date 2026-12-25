@@ -60,6 +60,7 @@ public sealed class OpdsCatalog(
             "shelf" => user.Id is { } uid
                 ? await BooksFeedAsync("shelf", L.Get(Lang, "shelf"), new BookQuery { ShelfOf = uid, Sort = BookSort.Shelf }, ct)
                 : null,
+            "shelves" => R.Rest.Length > 1 ? await ShelfAsync(R.Seg(1), ct) : await ShelvesAsync(ct),
             "author" => await AuthorAsync(ct),
             "search" => await SearchAsync(http, ct),
             _ => null,
@@ -168,9 +169,57 @@ public sealed class OpdsCatalog(
         if (user.IsAuthenticated)
         {
             f.Entries.Add(Nav("shelf", L.Get(Lang, "shelf"), R.Url("shelf"), L.Get(Lang, "shelf.desc"), acquisition: true));
+            f.Entries.Add(Nav("shelves", L.Get(Lang, "shelves"), R.Url("shelves"), L.Get(Lang, "shelves.desc")));
         }
 
         return f;
+    }
+
+    // ------------------------------------------------------------------ statuses & shelves
+
+    /// <summary>URL segments; the names of shelves are never part of a URL, their ids are.</summary>
+    private static readonly (string Segment, ReadingStatus Status)[] Statuses =
+        [("want", ReadingStatus.WantToRead), ("reading", ReadingStatus.Reading), ("finished", ReadingStatus.Finished)];
+
+    private async Task<Feed?> ShelvesAsync(CancellationToken ct)
+    {
+        if (await catalog.ShelvesAsync(Scope(), covers: false, ct: ct) is not { } lists)
+        {
+            return null;
+        }
+
+        var f = NewFeed("shelves", L.Get(Lang, "shelves"));
+        CommonLinks(f, "shelves");
+        foreach (var (segment, status) in Statuses)
+        {
+            var count = lists.Statuses[status].Books;
+            f.Entries.Add(Nav("shelves:" + segment, L.Get(Lang, "status." + segment), R.Url("shelves/" + segment), L.Format(Lang, "books.count", count), count, acquisition: true));
+        }
+
+        foreach (var s in lists.Shelves)
+        {
+            f.Entries.Add(Nav("shelves:" + s.Id, s.Name, R.Url($"shelves/{s.Id}"), L.Format(Lang, "books.count", s.Books), s.Books, acquisition: true));
+        }
+
+        return f;
+    }
+
+    private async Task<Feed?> ShelfAsync(string segment, CancellationToken ct)
+    {
+        if (user.Id is null)
+        {
+            return null;
+        }
+
+        var status = Statuses.FirstOrDefault(s => s.Segment == segment).Status;
+        if (status != ReadingStatus.None)
+        {
+            return await BooksFeedAsync("shelves/" + segment, L.Get(Lang, "status." + segment), new BookQuery { Status = status, Sort = BookSort.Shelf }, ct);
+        }
+
+        return R.Long(1) is { } id && await catalog.ShelfNameAsync(Scope(), id, ct) is { } name
+            ? await BooksFeedAsync($"shelves/{id}", name, new BookQuery { OnShelf = id, Sort = BookSort.Shelf }, ct)
+            : null;
     }
 
     private async Task<Feed> LibrariesAsync(CancellationToken ct)
@@ -495,7 +544,7 @@ public sealed class OpdsCatalog(
         var f = NewFeed(selfPath.Replace('/', ':'), result.Similar ? L.Get(Lang, "similar.books") : title, acquisition: true, page: page);
         CommonLinks(f, selfPath, PageQuery(page, extraQuery));
 
-        if (query.EditionsOf is null && query.ShelfOf is null)
+        if (query.EditionsOf is null && !query.IsPersonal)
         {
             var hidden = scope.HideDuplicates;
             f.Links.Add(new FeedLink(Rel.Facet, R.Url(selfPath, query: Join(extraQuery, "dupes=hide")), R.AcqType, L.Get(Lang, "dupes.hide"))

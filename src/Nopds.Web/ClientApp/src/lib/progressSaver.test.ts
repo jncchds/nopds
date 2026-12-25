@@ -59,6 +59,14 @@ describe('ProgressSaver', () => {
     expect(send).toHaveBeenCalledTimes(3)
   })
 
+  it('tells how long ago the page was turned', async () => {
+    const { saver, send } = setup()
+    send.mockRejectedValueOnce(new TypeError('offline'))
+    saver.moved(at(0.1))
+    await vi.advanceTimersByTimeAsync(11_500)
+    expect(send.mock.calls.map(([r]) => r.age)).toEqual([1500, 11_500])
+  })
+
   async function conflicted() {
     const s = setup('t0')
     const newer = { bookId: 1, progress: 0.8, finished: false, updatedAt: 't9' }

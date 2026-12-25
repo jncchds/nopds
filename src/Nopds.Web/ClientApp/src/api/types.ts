@@ -38,7 +38,17 @@ export interface BookSummary {
   editions: number
   /** Set for books users uploaded. */
   upload?: UploadInfo
+  /** The user's status and progress, when there is either. */
+  reading?: { status: ReadingStatus; progress: number }
 }
+
+export type ReadingStatus = 'none' | 'wantToRead' | 'reading' | 'finished'
+
+export type CoverRef = Pick<BookSummary, 'id' | 'title' | 'format' | 'cover' | 'coverVersion'>
+export interface BookListInfo { books: number; covers: CoverRef[] }
+export interface ShelfInfo extends BookListInfo { id: number; name: string; contains: boolean }
+/** The user's own lists; `contains` is about the book asked for. */
+export interface ShelfOverview { statuses: Record<Exclude<ReadingStatus, 'none'>, BookListInfo>; history: BookListInfo; shelves: ShelfInfo[] }
 
 export interface UploadInfo { id: number; isPrivate: boolean; mine: boolean; uploadedBy?: string; uploadedAt: string }
 

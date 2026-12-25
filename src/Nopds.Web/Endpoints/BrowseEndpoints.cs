@@ -44,8 +44,19 @@ public static class BrowseEndpoints
         g.MapGet("/libraries", (ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>
             catalog.LibrariesAsync(scopes.Create(), ct));
 
-        g.MapGet("/books", (ScopeFactory scopes, CatalogService catalog, [AsParameters] BookListQuery q, CancellationToken ct) =>
-            catalog.BooksAsync(scopes.Create(q.Library, q.Dupes is null ? null : !q.Dupes), q.ToQuery(), ct));
+        g.MapGet("/books", async (ScopeFactory scopes, CatalogService catalog, [AsParameters] BookListQuery q, CancellationToken ct) =>
+        {
+            var scope = scopes.Create(q.Library, q.Dupes is null ? null : !q.Dupes);
+            var query = q.ToQuery();
+            if (q.OnShelf is { } shelf && await catalog.ShelfNameAsync(scope, shelf, ct) is null)
+            {
+                return Results.NotFound();
+            }
+
+            return !string.IsNullOrEmpty(q.Status) && query.Status is null or ReadingStatus.None
+                ? Results.BadRequest(new { error = "Unknown status." })
+                : Results.Ok(await catalog.BooksAsync(scope, query, ct));
+        });
 
         g.MapGet("/books/filters", (ScopeFactory scopes, CatalogService catalog, int? library, CancellationToken ct) =>
             catalog.FilterValuesAsync(scopes.Create(library), ct));
@@ -146,6 +157,8 @@ public sealed record BookListQuery(
     string? Sort,
     bool? Dupes,
     bool? Shelf,
+    string? Status,
+    long? OnShelf,
     int? Page,
     int? PageSize,
     bool? Total,
@@ -164,6 +177,8 @@ public sealed record BookListQuery(
         Format = Format,
         Sort = EnumParam.Parse<BookSort>(Sort) ?? (Series is not null ? BookSort.SeriesNumber : null),
         ShelfOf = Shelf == true ? User.Id ?? Guid.Empty : null,
+        Status = EnumParam.Parse<ReadingStatus>(Status),
+        OnShelf = OnShelf,
         Page = Page ?? 1,
         PageSize = PageSize ?? 60,
         CountTotal = Total == true,

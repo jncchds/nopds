@@ -263,6 +263,17 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
             q = q.Where(b => db.ReadingStates.Any(r => r.UserId == shelfUser && r.BookId == b.Id));
         }
 
+        var reader = scope.UserId;
+        if (query.Status is { } status)
+        {
+            q = q.Where(b => db.BookStatuses.Any(s => s.UserId == reader && s.BookId == b.Id && s.Status == status));
+        }
+
+        if (query.OnShelf is { } shelfId)
+        {
+            q = q.Where(b => db.ShelfBooks.Any(x => x.ShelfId == shelfId && x.BookId == b.Id && x.Shelf!.UserId == reader));
+        }
+
         var key = Key(query.Text);
         if (key.Length == 0)
         {
@@ -318,7 +329,7 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
     {
         // Counting groups is much cheaper than picking an edition of each.
         var count = q.Select(b => b.Id);
-        if (scope.HideDuplicates && query.EditionsOf is null && query.ShelfOf is null)
+        if (scope.HideDuplicates && query.EditionsOf is null && !query.IsPersonal)
         {
             count = q.Select(b => b.DupGroupKey).Distinct();
             q = PrimaryEditions(q, scope);
@@ -328,6 +339,23 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
         if (query.ShelfOf is { } userId)
         {
             ordered = q.OrderByDescending(b => db.ReadingStates.Where(r => r.UserId == userId && r.BookId == b.Id).Select(r => r.LastOpenedAt).First());
+        }
+        else if (query.Sort == BookSort.Shelf && query.OnShelf is { } shelfId)
+        {
+            ordered = q.OrderByDescending(b => db.ShelfBooks.Where(x => x.ShelfId == shelfId && x.BookId == b.Id).Select(x => x.AddedAt).First());
+        }
+        else if (query.Sort == BookSort.Shelf && query.Status == ReadingStatus.Reading)
+        {
+            // Opening a book brings it to the front, like in the history.
+            var reader = scope.UserId;
+            ordered = q.OrderByDescending(b => db.BookStatuses.Where(s => s.UserId == reader && s.BookId == b.Id)
+                .Select(s => db.ReadingStates.Where(r => r.UserId == reader && r.BookId == b.Id && r.LastOpenedAt > s.ChangedAt)
+                    .Select(r => (DateTimeOffset?)r.LastOpenedAt).FirstOrDefault() ?? s.ChangedAt).First());
+        }
+        else if (query.Sort == BookSort.Shelf && query.Status is not null)
+        {
+            var reader = scope.UserId;
+            ordered = q.OrderByDescending(b => db.BookStatuses.Where(s => s.UserId == reader && s.BookId == b.Id).Select(s => s.ChangedAt).First());
         }
         else if (query.Sort == BookSort.SeriesNumber && query.SeriesId is { } sid)
         {
@@ -390,6 +418,7 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
                 u => new UploadInfo(u.Id, u.IsPrivate, u.UserId != null && u.UserId == scope.UserId, u.UserName, u.UploadedAt));
         }
 
+        var reading = await ReadingAsync(scope.UserId, ids, ct);
         var items = rows.Select(r => new BookSummary(
             r.Id, r.LibraryId, r.Title, r.FileName, r.Format, r.FileSize, r.Lang, r.DocDate, r.RegisteredAt, r.Annotation, r.Cover,
             related.Authors.GetValueOrDefault(r.Id) ?? [],
@@ -397,8 +426,24 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
             related.Genres.GetValueOrDefault(r.Id) ?? [],
             editions.GetValueOrDefault(r.DupGroupKey, 1),
             uploads.GetValueOrDefault((r.LibraryId, r.RelPath)),
-            r.CoverVersion)).ToList();
+            r.CoverVersion,
+            reading.GetValueOrDefault(r.Id))).ToList();
         return new Page<BookSummary>(items, page, pageSize, hasNext, total);
+    }
+
+    private async Task<Dictionary<long, ReadingInfo>> ReadingAsync(Guid? userId, List<long> ids, CancellationToken ct)
+    {
+        if (userId is null || ids.Count == 0)
+        {
+            return [];
+        }
+
+        var statuses = await db.BookStatuses.Where(s => s.UserId == userId && ids.Contains(s.BookId) && s.Status != ReadingStatus.None)
+            .ToDictionaryAsync(s => s.BookId, s => s.Status, ct);
+        var progress = await db.ReadingStates.Where(r => r.UserId == userId && ids.Contains(r.BookId) && r.Progress > 0)
+            .ToDictionaryAsync(r => r.BookId, r => r.Progress, ct);
+        return statuses.Keys.Union(progress.Keys)
+            .ToDictionary(id => id, id => new ReadingInfo(statuses.GetValueOrDefault(id), progress.GetValueOrDefault(id)));
     }
 
     private sealed record Related(
@@ -625,6 +670,71 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
     }
 
     public string SectionName(string section, string lang) => genreCatalog.SectionName(section, lang);
+
+    // ------------------------------------------------------------------ the user's own lists
+
+    private const int ListCovers = 3;
+
+    /// <summary>The caller's statuses, history and shelves, counting only books they can see now. Null for anonymous callers.</summary>
+    /// <param name="bookId">Fills <see cref="ShelfInfo.Contains"/>.</param>
+    /// <param name="covers">Also load the last few covers of every list.</param>
+    public async Task<ShelfOverview?> ShelvesAsync(Scope scope, long? bookId = null, bool covers = true, CancellationToken ct = default)
+    {
+        if (scope.UserId is not { } userId)
+        {
+            return null;
+        }
+
+        var visible = Visible(scope);
+        var statuses = await ListInfosAsync(from s in db.BookStatuses
+                                            join b in visible on s.BookId equals b.Id
+                                            where s.UserId == userId && s.Status != ReadingStatus.None
+                                            select new ListedBook { List = (long)s.Status, At = s.ChangedAt, Book = b }, covers, ct);
+        var history = await ListInfosAsync(from r in db.ReadingStates
+                                           join b in visible on r.BookId equals b.Id
+                                           where r.UserId == userId
+                                           select new ListedBook { List = 0, At = r.LastOpenedAt, Book = b }, covers, ct);
+        var onShelves = await ListInfosAsync(from x in db.ShelfBooks
+                                             join b in visible on x.BookId equals b.Id
+                                             where x.Shelf!.UserId == userId
+                                             select new ListedBook { List = x.ShelfId, At = x.AddedAt, Book = b }, covers, ct);
+        var shelves = await db.Shelves.Where(s => s.UserId == userId).OrderBy(s => s.Position).ThenBy(s => s.Id)
+            .Select(s => new { s.Id, s.Name, Contains = bookId != null && s.Books.Any(x => x.BookId == bookId) }).ToListAsync(ct);
+
+        var none = new BookListInfo(0, []);
+        return new ShelfOverview(
+            new[] { ReadingStatus.WantToRead, ReadingStatus.Reading, ReadingStatus.Finished }.ToDictionary(s => s, s => statuses.GetValueOrDefault((long)s, none)),
+            history.GetValueOrDefault(0, none),
+            shelves.Select(s =>
+            {
+                var list = onShelves.GetValueOrDefault(s.Id, none);
+                return new ShelfInfo(s.Id, s.Name, list.Books, list.Covers, s.Contains);
+            }).ToList());
+    }
+
+    private sealed class ListedBook
+    {
+        public long List { get; init; }
+        public DateTimeOffset At { get; init; }
+        public required Book Book { get; init; }
+    }
+
+    private static async Task<Dictionary<long, BookListInfo>> ListInfosAsync(IQueryable<ListedBook> books, bool withCovers, CancellationToken ct)
+    {
+        var counts = await books.GroupBy(x => x.List).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var lists = new Dictionary<long, BookListInfo>();
+        foreach (var (list, count) in counts)
+        {
+            lists[list] = new BookListInfo(count, !withCovers ? [] : await books.Where(x => x.List == list).OrderByDescending(x => x.At).ThenBy(x => x.Book.Id).Take(ListCovers)
+                .Select(x => new CoverRef(x.Book.Id, x.Book.Title, x.Book.Format, x.Book.Cover, x.Book.CoverVersion)).ToListAsync(ct));
+        }
+
+        return lists;
+    }
+
+    /// <summary>Name of the caller's own shelf; null for anybody else's.</summary>
+    public Task<string?> ShelfNameAsync(Scope scope, long id, CancellationToken ct = default) =>
+        db.Shelves.Where(s => s.Id == id && s.UserId == scope.UserId).Select(s => s.Name).FirstOrDefaultAsync(ct);
 
     // ------------------------------------------------------------------ libraries & folders
 
