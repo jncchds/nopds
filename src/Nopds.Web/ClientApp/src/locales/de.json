@@ -132,12 +132,20 @@
     "empty": "Hier erscheinen Bücher, die du herunterlädst oder liest."
   },
   "reader": {
+    "darkPages": "Dunkle Seiten",
+    "fitWidth": "An Breite anpassen",
     "goThere": "Dorthin",
     "larger": "Größere Schrift",
     "movedOn": "Dieses Buch wurde zuletzt anderswo gelesen, bei {{percent}} %.",
+    "page": "Seite {{page}}",
+    "password": "Dieses PDF ist mit einem Passwort geschützt und kann hier nicht geöffnet werden.",
     "smaller": "Kleinere Schrift",
     "stayHere": "Hier bleiben",
-    "toc": "Inhalt"
+    "toc": "Inhalt",
+    "tryAgain": "Erneut versuchen",
+    "unavailable": "Der PDF-Reader konnte nicht geladen werden. Prüfe die Verbindung oder aktualisiere die App, falls eine neue Version angeboten wird.",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern"
   },
   "pwa": {
     "reload": "Aktualisieren",

@@ -22,8 +22,8 @@ export function displayName(lastFirst: string) {
   return parts.length > 1 ? `${parts.slice(1).join(' ')} ${parts[0]}` : lastFirst
 }
 
-/** Formats the reader (foliate-js) opens directly. */
-const NATIVE_READER_FORMATS = ['epub', 'kepub', 'fb2', 'mobi', 'azw', 'azw3', 'cbz']
+/** Formats the reader opens directly: PDF with pdf.js, the others with foliate-js. */
+const NATIVE_READER_FORMATS = ['epub', 'kepub', 'fb2', 'mobi', 'azw', 'azw3', 'cbz', 'pdf']
 
 /**
  * How the reader opens a book: the file itself, the server's EPUB conversion of it (DOCX, RTF, TXT, ...;
