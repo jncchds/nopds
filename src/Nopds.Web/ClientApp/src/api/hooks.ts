@@ -7,6 +7,7 @@ import type {
   BookSort,
   BookSummary,
   CatalogListing,
+  FilterValues,
   GenreInfo,
   GenreSectionInfo,
   LangCode,
@@ -46,6 +47,8 @@ export interface BookFilter {
   sort?: BookSort
   dupes?: boolean
   shelf?: boolean
+  /** Ask for the number of books found; comes with the first page. */
+  total?: boolean
 }
 
 export function useBooks(filter: BookFilter, enabled = true, pageSize = 48) {
@@ -54,12 +57,18 @@ export function useBooks(filter: BookFilter, enabled = true, pageSize = 48) {
   return useInfiniteQuery({
     queryKey: ['books', library, filter, pageSize, i18n.language],
     queryFn: ({ pageParam }) =>
-      api<Page<BookSummary>>('/books', { query: { library, ...filter, page: pageParam, pageSize } }),
+      api<Page<BookSummary>>('/books', { query: { library, ...filter, total: (filter.total && pageParam === 1) || undefined, page: pageParam, pageSize } }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasNext ? last.pageNumber + 1 : undefined),
     enabled,
     placeholderData: keepPreviousData,
   })
+}
+
+/** Values for the language and format filters. The key starts with "books" so finished scans refresh it. */
+export function useFilterValues() {
+  const { library } = useLibrary()
+  return useQuery({ queryKey: ['books', 'filters', library], queryFn: () => api<FilterValues>('/books/filters', { query: { library } }) })
 }
 
 export function useRecentBooks(pageSize = 12) {
@@ -103,11 +112,11 @@ export function useSeriesName(id: number) {
   return useQuery({ queryKey: ['seriesName', id], queryFn: () => api<AuthorRef>(`/series/${id}`) })
 }
 
-export function useAlphabet(kind: 'books' | 'authors' | 'series', lang: LangCode, prefix: string) {
+export function useAlphabet(kind: 'books' | 'authors' | 'series', lang: LangCode, prefix: string, filter: { language?: string; format?: string } = {}) {
   const { library } = useLibrary()
   return useQuery({
-    queryKey: ['alphabet', kind, library, lang, prefix],
-    queryFn: () => api<AlphabetGroup[]>(`/alphabet/${kind}`, { query: { library, lang, prefix } }),
+    queryKey: ['alphabet', kind, library, lang, prefix, filter],
+    queryFn: () => api<AlphabetGroup[]>(`/alphabet/${kind}`, { query: { library, lang, prefix, ...filter } }),
     placeholderData: keepPreviousData,
   })
 }

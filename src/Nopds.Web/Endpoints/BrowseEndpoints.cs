@@ -47,6 +47,9 @@ public static class BrowseEndpoints
         g.MapGet("/books", (ScopeFactory scopes, CatalogService catalog, [AsParameters] BookListQuery q, CancellationToken ct) =>
             catalog.BooksAsync(scopes.Create(q.Library, q.Dupes is null ? null : !q.Dupes), q.ToQuery(), ct));
 
+        g.MapGet("/books/filters", (ScopeFactory scopes, CatalogService catalog, int? library, CancellationToken ct) =>
+            catalog.FilterValuesAsync(scopes.Create(library), ct));
+
         g.MapGet("/books/recent", (ScopeFactory scopes, CatalogService catalog, int? library, int? page, int? pageSize, CancellationToken ct) =>
             catalog.BooksAsync(scopes.Create(library), new BookQuery { Sort = BookSort.Added, Page = page ?? 1, PageSize = pageSize ?? 24 }, ct));
 
@@ -103,7 +106,8 @@ public static class BrowseEndpoints
         g.MapGet("/series/{id:long}", async (long id, CatalogService catalog, CancellationToken ct) =>
             await catalog.SeriesNameAsync(id, ct) is { } s ? Results.Ok(s) : Results.NotFound());
 
-        g.MapGet("/alphabet/{kind}", (string kind, ScopeFactory scopes, CatalogService catalog, int? library, string? lang, string? prefix, CancellationToken ct) =>
+        g.MapGet("/alphabet/{kind}", (string kind, ScopeFactory scopes, CatalogService catalog, int? library, string? lang, string? prefix,
+            string? language, string? format, CancellationToken ct) =>
         {
             var k = kind switch
             {
@@ -111,7 +115,7 @@ public static class BrowseEndpoints
                 "series" => CatalogService.AlphabetKind.Series,
                 _ => CatalogService.AlphabetKind.Books,
             };
-            return catalog.AlphabetAsync(scopes.Create(library), k, EnumParam.Parse<LangCode>(lang) ?? LangCode.All, prefix, ct);
+            return catalog.AlphabetAsync(scopes.Create(library), k, EnumParam.Parse<LangCode>(lang) ?? LangCode.All, prefix, ct, language, format);
         });
 
         g.MapGet("/genres", (ScopeFactory scopes, CatalogService catalog, int? library, CancellationToken ct) =>
@@ -158,7 +162,7 @@ public sealed record BookListQuery(
         GenreSection = Section,
         BookLanguage = Language,
         Format = Format,
-        Sort = EnumParam.Parse<BookSort>(Sort) ?? (Series is not null ? BookSort.SeriesNumber : BookSort.Title),
+        Sort = EnumParam.Parse<BookSort>(Sort) ?? (Series is not null ? BookSort.SeriesNumber : null),
         ShelfOf = Shelf == true ? User.Id ?? Guid.Empty : null,
         Page = Page ?? 1,
         PageSize = PageSize ?? 60,

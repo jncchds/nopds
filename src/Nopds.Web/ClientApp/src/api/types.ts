@@ -10,6 +10,8 @@ export interface Page<T> {
   pageSize: number
   hasNext: boolean
   total?: number
+  /** Nothing has the searched words; these come close. */
+  similar?: boolean
 }
 
 export interface AuthorRef { id: number; name: string }
@@ -68,6 +70,8 @@ export interface GenreInfo { id: number; code: string; name: string; section: st
 export interface LibraryInfo { id: number; name: string; books: number; lastScanFinishedAt?: string; isUploads?: boolean }
 export interface CatalogNode { id: number; name: string; path: string; type: 'directory' | 'zip' | 'inpx' | 'inp'; libraryId?: number }
 export interface CatalogListing { current?: CatalogNode; breadcrumbs: CatalogNode[]; children: CatalogNode[]; books: Page<BookSummary> }
+/** Languages (without region) and formats of the visible books, most frequent first. */
+export interface FilterValues { languages: string[]; formats: string[] }
 export interface Stats { books: number; authors: number; series: number; genres: number; libraries: number; lastScan?: string }
 
 export interface SiteConfig {

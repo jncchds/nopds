@@ -437,7 +437,7 @@ public sealed class OpdsCatalog(
 
         var result = isAuthors ? await catalog.AuthorsAsync(Scope(), nameQuery, ct) : await catalog.SeriesAsync(Scope(), nameQuery, ct);
         var section = isAuthors ? "authors" : "series";
-        var f = NewFeed($"search:{section}:{type}:{terms}", L.Get(Lang, isAuthors ? "found.authors" : "found.series"), page: page);
+        var f = NewFeed($"search:{section}:{type}:{terms}", L.Get(Lang, (result.Similar ? "similar." : "found.") + section), page: page);
         var self = $"search/{section}/{type}/{terms}";
         var extra = lang == LangCode.All ? null : $"lang={(int)lang}";
         CommonLinks(f, self, PageQuery(page, extra));
@@ -492,7 +492,7 @@ public sealed class OpdsCatalog(
         var page = (pageSegment >= 0 ? R.Int(pageSegment) : null) ?? R.Page;
         var scope = Scope();
         var result = await catalog.BooksAsync(scope, query with { Page = page, PageSize = S.MaxItems }, ct);
-        var f = NewFeed(selfPath.Replace('/', ':'), title, acquisition: true, page: page);
+        var f = NewFeed(selfPath.Replace('/', ':'), result.Similar ? L.Get(Lang, "similar.books") : title, acquisition: true, page: page);
         CommonLinks(f, selfPath, PageQuery(page, extraQuery));
 
         if (query.EditionsOf is null && query.ShelfOf is null)

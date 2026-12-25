@@ -34,3 +34,13 @@ export function readerSource(format: string, conversions: readonly string[]): 'n
   if (NATIVE_READER_FORMATS.includes(f)) return 'native'
   return conversions.includes(f) ? 'epub' : undefined
 }
+
+/** "uk" → "Ukrainian" in the interface language; codes the browser does not know stay as they are. */
+export function languageName(code: string, uiLanguage: string) {
+  try {
+    const name = new Intl.DisplayNames([uiLanguage], { type: 'language' }).of(code) ?? code
+    return name === code ? code : name.charAt(0).toLocaleUpperCase(uiLanguage) + name.slice(1)
+  } catch {
+    return code
+  }
+}

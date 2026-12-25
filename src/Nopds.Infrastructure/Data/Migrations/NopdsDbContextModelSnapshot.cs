@@ -244,6 +244,11 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("rel_path");
 
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text");
+
                     b.Property<string>("SearchTitle")
                         .IsRequired()
                         .HasMaxLength(512)
@@ -282,6 +287,12 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_books_library_id_rel_path_entry_name");
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("LibraryId", "RelPath", "EntryName"), false);
+
+                    b.HasIndex(new[] { "SearchText" }, "ix_books_search_text_trgm")
+                        .HasDatabaseName("ix_books_search_text_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "SearchText" }, "ix_books_search_text_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "SearchText" }, "ix_books_search_text_trgm"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex(new[] { "SearchTitle" }, "ix_books_search_title_trgm")
                         .HasDatabaseName("ix_books_search_title_trgm");

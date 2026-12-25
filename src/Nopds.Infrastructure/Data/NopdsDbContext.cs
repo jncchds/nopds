@@ -79,6 +79,7 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.HasIndex(x => x.CatalogId);
             e.HasIndex(x => new { x.LibraryId, x.LangCode, x.SearchTitle });
             e.HasIndex(x => x.SearchTitle, "ix_books_search_title_trgm").HasDatabaseName("ix_books_search_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.HasIndex(x => x.SearchText, "ix_books_search_text_trgm").HasDatabaseName("ix_books_search_text_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
             e.HasIndex(x => x.DupGroupKey);
             e.HasIndex(x => x.ContentHash);
             e.HasIndex(x => x.KoreaderHash);

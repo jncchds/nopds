@@ -22,7 +22,11 @@ public sealed class DatabaseInitializer(
         if (migrate)
         {
             log.LogInformation("Applying database migrations");
+            // Rewriting a big catalog takes minutes, far beyond the default 30 seconds per command.
+            var timeout = db.Database.GetCommandTimeout();
+            db.Database.SetCommandTimeout(TimeSpan.FromHours(2));
             await db.Database.MigrateAsync(ct);
+            db.Database.SetCommandTimeout(timeout);
         }
 
         await SeedGenresAsync(ct);
