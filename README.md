@@ -36,7 +36,7 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - Optional **Telegram bot**: search, book cards, file delivery, book uploads; users link their Telegram account from **Settings** with a one-time deep link (QR code for linking from a phone), no Telegram user name needed
 
 **Web app**
-- Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; full search
+- Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; search by words from title, author and series in any order, forgiving typos (the same on the web, in OPDS and in the Telegram bot); language and format filters
 - Bookshelf with "continue reading"
 - UI in **Ukrainian, English, Polish, German**, following the system language by default (Russian and Belarusian fall back to Ukrainian, others to English)
 - Light and dark themes, installable **PWA** with offline covers and recently opened books

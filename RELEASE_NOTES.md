@@ -9,6 +9,12 @@
 - fix: arrow keys, Page Up/Down and space turn pages after a click in the book's text
 - fix: progress and KOReader sync only touch books the user can see; copies of one file stay in step
 - chore: .NET packages updated to 10.0.16 (security fixes); tests run on GitHub for branches and pull requests
+- feat: search takes words from the title, authors and series in any order ("Cook Coma", "Кобзар Шевченко") on the web, in OPDS and in the Telegram bot; exact titles come first, then titles that start with the query
+- feat: when nothing matches, search offers similar books, authors and series, marked as such, so small typos still find the book
+- feat: language and format filters on the search and Books pages, kept in the URL; the search page shows how many books were found
+- fix: with duplicates hidden, a filter shows the edition that matches it instead of dropping the book
+- perf: lists with hidden duplicates load several times faster in big collections
+- note: the first start after this update prepares the search index, about two minutes for 500 000 books
 
 ## v0.1.5 — 2026-10-16
 
