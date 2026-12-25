@@ -1,3 +1,6 @@
+/** The class with a theme's colors. Not plain `sepia`: Tailwind has a color filter of that name. */
+export const themeClass = (theme: ReaderTheme) => (theme === 'sepia' ? 'theme-sepia' : theme)
+
 export type ReaderTheme = 'app' | 'light' | 'sepia' | 'dark'
 export type ShownTheme = Exclude<ReaderTheme, 'app'>
 

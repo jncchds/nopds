@@ -30,7 +30,7 @@
 }
 
 /* Only in the reader. */
-.sepia {
+.theme-sepia {
   --bg: #efe0c4;
   --surface: #f7ecd6;
   --surface-2: #e5d3b1;
@@ -95,7 +95,7 @@
     color-scheme: dark;
   }
   .light,
-  .sepia {
+  .theme-sepia {
     color-scheme: light;
   }
   body {

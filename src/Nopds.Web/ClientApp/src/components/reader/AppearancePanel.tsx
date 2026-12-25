@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Minus, Plus, X } from 'lucide-react'
 import clsx from 'clsx'
-import { DEFAULTS, SIZES, SPACINGS, step, type ReaderSettings, type ReaderTheme } from '../../lib/readerSettings'
+import { themeClass, DEFAULTS, SIZES, SPACINGS, step, type ReaderSettings, type ReaderTheme } from '../../lib/readerSettings'
 
 /** Header and frame of the panel: under its button, or at the bottom of a phone so that the text stays in view. */
 export function AppearancePanel({ onClose, children }: { onClose: () => void; children: ReactNode }) {
@@ -65,7 +65,7 @@ export function ThemeChoice({ value, onChange }: { value: ReaderTheme; onChange:
       {themes.map(([theme, label]) => (
         <button
           key={theme} onClick={() => onChange(theme)} aria-pressed={theme === value}
-          className={clsx(theme !== 'app' && theme, 'flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border border-line bg-bg text-xs leading-tight text-fg',
+          className={clsx(theme !== 'app' && themeClass(theme), 'flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border border-line bg-bg text-xs leading-tight text-fg',
             theme === value && 'ring-2 ring-accent')}
           style={theme === 'app' ? { background: 'linear-gradient(120deg, #f6f1e8 50%, #15110d 50%)' } : undefined}
         >

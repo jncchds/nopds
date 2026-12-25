@@ -6,7 +6,7 @@ import clsx from 'clsx'
 import type { Progress } from '../../api/types'
 import type { BookSearch } from '../../hooks/useBookSearch'
 import type { ReaderPanels, SideTab } from '../../hooks/useReaderPanels'
-import type { ShownTheme } from '../../lib/readerSettings'
+import { themeClass, type ShownTheme } from '../../lib/readerSettings'
 import { ErrorBox, Spinner } from '../ui'
 import { AppearancePanel } from './AppearancePanel'
 import { SearchPanel, SearchSteps } from './SearchPanel'
@@ -69,7 +69,7 @@ export function ReaderFrame(props: Props) {
   )
 
   return (
-    <div className={clsx(theme, 'fixed inset-0 z-40 flex flex-col bg-bg text-fg')}>
+    <div className={clsx(themeClass(theme), 'fixed inset-0 z-40 flex flex-col bg-bg text-fg')}>
       <header className="flex h-12 shrink-0 items-center gap-0.5 border-b border-line px-1.5">
         <Link to={`/book/${bookId}`} className="btn-ghost px-2" aria-label={t('common.back')}>
           <ArrowLeft className="h-5 w-5" />

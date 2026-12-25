@@ -222,16 +222,25 @@ export function BookReader({ book, conversions }: { book: BookSummary; conversio
           })
         }) as EventListener)
         cleanup.push(followScrolling(v, scrolling))
+        let unrolled = false
         v.addEventListener('load', ((e: CustomEvent<{ doc: Document; index: number }>) => {
           const { doc, index } = e.detail
           if (look.current.settings.align !== 'book') keepCentered(doc)
+          // Chrome takes 10 to 40 seconds to lay out a very long chapter in columns, but well under one if it has been
+          // laid out without them before. So it starts as in scroll mode and changes to pages at once.
+          unrolled = !v.isFixedLayout && look.current.settings.flow === 'pages' && (v.book.sections[index]?.size ?? 0) > BIG_SECTION
+          if (unrolled) v.renderer.setAttribute('flow', 'scrolled')
           setMenu((m) => (m?.kind === 'selection' ? null : m))
           doc.addEventListener('keydown', (key) => handlers.current.onKey(key))
           doc.addEventListener('pointerdown', () => handlers.current.closePopover())
           if (!v.isFixedLayout) watchSelection(doc, () => readSelection(doc, index))
         }) as EventListener)
         // The layer for marks is put on the page right after this event.
-        v.addEventListener('create-overlay', () => queueMicrotask(draw))
+        v.addEventListener('create-overlay', () => queueMicrotask(() => {
+          if (unrolled) v.renderer.setAttribute('flow', bookLayout(look.current.settings).flow)
+          unrolled = false
+          draw()
+        }))
         v.addEventListener('show-annotation', ((e: CustomEvent<{ value: string; range: Range }>) => {
           const selection = e.detail.range.startContainer.ownerDocument?.getSelection()
           if (selection?.isCollapsed !== false) handlers.current.onMark(Number(e.detail.value), screenRect(e.detail.range))
