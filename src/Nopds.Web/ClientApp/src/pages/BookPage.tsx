@@ -2,32 +2,39 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BookmarkMinus, BookmarkPlus, BookOpenText, Lock, LockOpen } from 'lucide-react'
+import { BookOpenText, Lock, LockOpen, Pencil } from 'lucide-react'
 import { useBook, useEditions } from '../api/hooks'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Cover } from '../components/Cover'
 import { BookGrid } from '../components/BookCard'
 import { DownloadButton } from '../components/DownloadButton'
+import { SendButton, SendStatus } from '../components/SendBook'
+import { StatusControl } from '../components/StatusControl'
 import { ErrorBox, Loading } from '../components/ui'
 import { useReadable } from '../hooks/useReadable'
+import { useSendBook } from '../hooks/useSendBook'
 import { displayName, formatDate, formatSize } from '../lib/format'
 
 export default function BookPage() {
   const { id } = useParams()
-  const bookId = Number(id)
+  // A new page for each book: what was sent or unfolded belongs to one of them.
+  return <BookView key={id} bookId={Number(id)} />
+}
+
+function BookView({ bookId }: { bookId: number }) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const readable = useReadable()
   const q = useBook(bookId)
   const [showEditions, setShowEditions] = useState(false)
+  const sending = useSendBook(bookId, !!q.data?.sendAs)
   const editions = useEditions(bookId, showEditions)
   const qc = useQueryClient()
-  const shelf = useMutation({
-    mutationFn: (add: boolean) => api(`/shelf/${bookId}`, { method: add ? 'PUT' : 'DELETE' }),
+  const forget = useMutation({
+    mutationFn: () => api(`/shelf/${bookId}`, { method: 'DELETE' }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['book', bookId] })
-      qc.invalidateQueries({ queryKey: ['shelf'] })
+      for (const key of ['shelf', 'shelves', 'books', 'book']) void qc.invalidateQueries({ queryKey: [key] })
     },
   })
   const privacy = useMutation({
@@ -41,7 +48,7 @@ export default function BookPage() {
 
   if (q.isLoading) return <Loading />
   if (q.error) return <ErrorBox error={q.error} />
-  const { book, convertTargets, onShelf } = q.data!
+  const { book, convertTargets, onShelf, canEdit, sendAs } = q.data!
 
   const info: [string, string | undefined][] = [
     [t('book.format'), book.format.toUpperCase()],
@@ -88,13 +95,15 @@ export default function BookPage() {
               </Link>
             )}
             <DownloadButton book={book} targets={convertTargets} />
-            {user && (
-              <button className="btn-ghost" onClick={() => shelf.mutate(!onShelf)} disabled={shelf.isPending}>
-                {onShelf ? <BookmarkMinus className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
-                {onShelf ? t('book.removeShelf') : t('book.addShelf')}
-              </button>
+            {sendAs && <SendButton sending={sending} />}
+            <StatusControl book={book} look="full" onForget={onShelf ? () => confirm(t('shelf.confirmRemove')) && forget.mutate() : undefined} />
+            {canEdit && (
+              <Link to={`/book/${book.id}/edit`} className="btn-ghost"><Pencil className="h-4 w-4" /> {t('common.edit')}</Link>
             )}
           </div>
+
+          {/* Without the button only to say why the last book did not go out. */}
+          {(sendAs || sending.state.kind === 'failed') && <SendStatus sending={sending} />}
 
           {upload && (
             <div className="flex flex-wrap items-center gap-3 text-sm">

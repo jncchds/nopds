@@ -1,6 +1,6 @@
 namespace Nopds.Domain.Entities;
 
-/// <summary>Per-user reading state: bookshelf membership and reading position.</summary>
+/// <summary>History of a user's opened and downloaded books (the "bookshelf"), with the reading position.</summary>
 public class ReadingState
 {
     public Guid UserId { get; set; }
@@ -9,12 +9,19 @@ public class ReadingState
     public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset LastOpenedAt { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Reader location (EPUB CFI or KOReader xpointer).</summary>
+    /// <summary>Web reader location (EPUB CFI); null when the newest position came from KOReader.</summary>
     public string? Location { get; set; }
+
+    /// <summary>When the position was saved, by the web reader or KOReader; opening or downloading does not count.</summary>
+    public DateTimeOffset? ProgressUpdatedAt { get; set; }
+
+    /// <summary>The open web reader that saved the position; null when it came from KOReader.</summary>
+    public string? ProgressSession { get; set; }
 
     /// <summary>0..1 fraction read.</summary>
     public double Progress { get; set; }
 
+    /// <summary>The position is the end of the book. Whether the user finished it is <see cref="BookStatus"/>.</summary>
     public bool Finished { get; set; }
 }
 

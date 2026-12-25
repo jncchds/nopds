@@ -1,5 +1,44 @@
 # Release Notes
 
+## v0.1.6 — 2026-12-26
+
+**Update soon: this version closes a security hole.** In all earlier versions a book could run scripts in the web reader and act with the account of whoever opened it. Books can no longer run scripts or load anything from other sites. If you use a reverse proxy, it must leave the `Content-Security-Policy` header as it is.
+
+**Before updating**, make a backup ([how](README.md#backup-and-restore)); going back to 0.1.5 needs it. The first start prepares the search index and statuses, about two minutes for 500 000 books, and the first scan reads the PDFs once more.
+
+- fix: books can no longer run scripts in the web reader or load anything from other sites; pages are sent with a Content-Security-Policy
+- fix: OPDS and the web API no longer tell the names of authors, series and genres that only have books the caller may not see
+- fix: a scan that finds the library folder empty, as when its drive is not mounted, fails and leaves the books alone; before, it removed them with everybody's reading data
+- fix: opening many pages in a minute, or closing one while it loads, no longer signs you out
+- chore: .NET and npm packages updated (security fixes)
+
+Reading
+- feat: reading progress moves both ways between the web reader and KOReader; the newest position wins, and a tab left open asks before it overwrites a newer one
+- feat: PDFs open in the web reader, with contents, zoom, selectable text and dark pages; big files load only the parts being read
+- feat: PDFs show their real title, authors, language and year, and their first page as the cover
+- feat: bookmarks in every format, and highlights with notes in all but PDF and CBZ; private to each user, exported as Markdown
+- feat: search inside a book, PDFs included, and keyboard shortcuts
+- feat: reader appearance: font, size, spacing, margins, width, alignment, pages or scrolling, and a light, sepia or dark theme; kept on the device
+- fix: opening a book no longer changes its progress, the last page turn before closing is kept, and page keys work after a click in the text
+- perf: books with very long chapters open in seconds instead of up to 40
+
+Finding and keeping books
+- feat: search takes words from title, authors and series in any order and forgives small typos, on the web, in OPDS and in the Telegram bot; new language and format filters
+- feat: read status (want to read, reading, finished) and private shelves, also as OPDS feeds; reading moves the status by itself; "My bookshelf" is now "History" under **My shelves**
+- feat: follow authors and series; new books are listed on the web and in OPDS and, if you choose, told by Telegram or mail
+- feat: correct a book's title, authors, series, genres, language, date, annotation and cover; corrections survive rescans and are used everywhere, book files stay as they are
+- fix: with duplicates hidden, a filter shows the edition that matches it instead of dropping the book
+- perf: lists with hidden duplicates load several times faster in big collections
+
+Mail
+- feat: send books to a Kindle or another e-reader, from the book page and the Telegram bot; appears once an admin has set up a mail server (SMTP) or a Google account
+- note: mail passwords and Google connections are encrypted with the keys in `keys` in the data folder; mails about new books need the address of the library in the mail settings
+
+Other
+- feat: a "want to read" button on book cards in the Telegram bot
+- fix: dialogs and the download menu work with the keyboard
+- note: existing reading positions become statuses; books only opened or downloaded get none
+
 ## v0.1.5 — 2026-10-16
 
 - feat: upload books through the Telegram bot — linked users send a book file in a private chat and it lands in the upload library with the same checks as web uploads (accepted types, size limit, owner recorded before the file is visible); the reply offers a button to make the book private or public again

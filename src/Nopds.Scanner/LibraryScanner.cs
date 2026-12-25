@@ -12,6 +12,7 @@ namespace Nopds.Scanner;
 /// <summary>
 /// Incremental scan of one library. Unchanged files and archives (same size + mtime) are skipped without
 /// touching the database; new or changed books are parsed in parallel and written by a single writer.
+/// Books read by an older version of their format's parser are read once more, in place.
 /// Books whose files disappeared are soft- or hard-deleted depending on the library settings.
 /// </summary>
 public sealed class LibraryScanner(
@@ -25,13 +26,15 @@ public sealed class LibraryScanner(
 
     private const int BatchSize = 250;
 
-    private sealed record Existing(long Id, BookContainer Container, string RelPath, string? EntryName, long Size, DateTimeOffset? Mtime, bool Deleted, long CatalogId);
+    private sealed record Existing(long Id, BookContainer Container, string RelPath, string? EntryName, long Size, DateTimeOffset? Mtime, bool Deleted, long CatalogId,
+        string Format, short ParserVersion, long? ContentHash);
 
     private sealed record CatalogState(long Id, string Path, CatalogType Type, long Size, DateTimeOffset? Mtime);
 
     private sealed record ParseJob(
         long? ExistingId, BookContainer Container, string RelPath, string? EntryName, string FileName, string Format,
-        long Size, DateTimeOffset? Mtime, string CatalogPath, CatalogType CatalogType, byte[]? Data, string? FullPath);
+        long Size, DateTimeOffset? Mtime, string CatalogPath, CatalogType CatalogType, byte[]? Data, string? FullPath,
+        long? ContentHash = null);
 
     private abstract record Item;
 
@@ -81,6 +84,13 @@ public sealed class LibraryScanner(
         subPath = NormalizeSubPath(subPath);
         var run = new Run(library, progress, subPath);
         await LoadExistingAsync(run, ct);
+
+        // An empty folder is a drive that is not there far more often than a library without books, and removing
+        // the books would take the users' shelves, positions and notes with them.
+        if (!library.DeleteLogical && run.ByCatalog.Count + run.Files.Count > 0 && !Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            throw new IOException($"Library root '{root}' is empty; is its drive mounted? Its books were left as they are.");
+        }
 
         var writer = new ScanWriter(dbFactory, genres, libraryId);
         await writer.LoadAsync(ct);
@@ -158,7 +168,8 @@ public sealed class LibraryScanner(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var libraryId = run.Library.Id;
         var rows = db.Books.AsNoTracking().Where(b => b.LibraryId == libraryId)
-            .Select(b => new Existing(b.Id, b.Container, b.RelPath, b.EntryName, b.FileSize, b.FileMtime, b.DeletedAt != null, b.CatalogId))
+            .Select(b => new Existing(b.Id, b.Container, b.RelPath, b.EntryName, b.FileSize, b.FileMtime, b.DeletedAt != null, b.CatalogId,
+                b.Format, b.ParserVersion, b.ContentHash))
             .AsAsyncEnumerable();
         await foreach (var b in rows.WithCancellation(ct))
         {
@@ -201,6 +212,9 @@ public sealed class LibraryScanner(
 
     private static bool SameFile(Existing e, long size, DateTimeOffset? mtime) =>
         e.Size == size && (mtime is null || e.Mtime is null || Math.Abs((e.Mtime.Value - mtime.Value).TotalSeconds) < 2);
+
+    /// <summary>The file is the same, but its parser has learned to read more since. INPX books never came from a parser.</summary>
+    private bool Outdated(Existing e) => e.Container != BookContainer.Inpx && e.ParserVersion < parsers.VersionOf(e.Format);
 
     private static void MarkSeen(Run run, Existing e)
     {
@@ -304,9 +318,12 @@ public sealed class LibraryScanner(
         var rel = Rel(root, f.FullName);
         var mtime = new DateTimeOffset(f.LastWriteTimeUtc, TimeSpan.Zero);
         run.Files.TryGetValue(rel, out var existing);
+        long? contentHash = null;
         if (existing is not null)
         {
-            if (SameFile(existing, f.Length, mtime))
+            var same = SameFile(existing, f.Length, mtime);
+            contentHash = same ? existing.ContentHash : null;
+            if (same && !Outdated(existing))
             {
                 MarkSeen(run, existing);
                 return;
@@ -316,7 +333,7 @@ public sealed class LibraryScanner(
         }
 
         await run.Jobs.Writer.WriteAsync(new ParseJob(existing?.Id, BookContainer.File, rel, null, f.Name, ext, f.Length, mtime,
-            ParentOf(rel), CatalogType.Directory, null, f.FullName), ct);
+            ParentOf(rel), CatalogType.Directory, null, f.FullName, contentHash), ct);
     }
 
     private async Task ProcessZipAsync(Run run, string root, FileInfo f, CancellationToken ct)
@@ -325,7 +342,7 @@ public sealed class LibraryScanner(
         var mtime = new DateTimeOffset(f.LastWriteTimeUtc, TimeSpan.Zero);
         run.Archives.TryGetValue(rel, out var existing);
 
-        if (existing is { Count: > 0 } && Unchanged(run, rel, f.Length, mtime))
+        if (existing is { Count: > 0 } && Unchanged(run, rel, f.Length, mtime) && !existing.Values.Any(Outdated))
         {
             foreach (var e in existing.Values)
             {
@@ -356,7 +373,7 @@ public sealed class LibraryScanner(
                 Existing? old = null;
                 if (existing?.TryGetValue(entry.FullName, out old) == true)
                 {
-                    if (old.Size == entry.Length)
+                    if (old.Size == entry.Length && !Outdated(old))
                     {
                         MarkSeen(run, old);
                         continue;
@@ -541,7 +558,7 @@ public sealed class LibraryScanner(
 
             BookMetadata meta;
             string? koHash = null;
-            long? contentHash = null;
+            var contentHash = job.ContentHash;
             if (stream is null)
             {
                 meta = new BookMetadata { Title = Path.GetFileNameWithoutExtension(job.FileName) };
@@ -549,7 +566,7 @@ public sealed class LibraryScanner(
             else
             {
                 koHash = DocumentHashes.KoreaderPartialMd5(stream);
-                if (run.Library.HashContent)
+                if (run.Library.HashContent && contentHash is null)
                 {
                     contentHash = DocumentHashes.ContentHash(stream);
                 }
@@ -558,7 +575,7 @@ public sealed class LibraryScanner(
             }
 
             return new BookRecord(job.ExistingId, job.Container, job.RelPath, job.EntryName, job.FileName, job.Format, job.Size, job.Mtime,
-                job.CatalogPath, job.CatalogType, meta, koHash, contentHash);
+                job.CatalogPath, job.CatalogType, meta, koHash, contentHash, parsers.VersionOf(job.Format));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -731,7 +748,6 @@ public sealed class LibraryScanner(
             }
         }
 
-        await db.Database.ExecuteSqlRawAsync("DELETE FROM authors a WHERE NOT EXISTS (SELECT 1 FROM book_authors x WHERE x.author_id = a.id)", ct);
-        await db.Database.ExecuteSqlRawAsync("DELETE FROM series s WHERE NOT EXISTS (SELECT 1 FROM book_series x WHERE x.series_id = s.id)", ct);
+        await BookFieldsWriter.RemoveUnusedNamesAsync(db, null, null, ct);
     }
 }

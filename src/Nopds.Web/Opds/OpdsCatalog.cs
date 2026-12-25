@@ -60,6 +60,7 @@ public sealed class OpdsCatalog(
             "shelf" => user.Id is { } uid
                 ? await BooksFeedAsync("shelf", L.Get(Lang, "shelf"), new BookQuery { ShelfOf = uid, Sort = BookSort.Shelf }, ct)
                 : null,
+            "shelves" => R.Rest.Length > 1 ? await ShelfAsync(R.Seg(1), ct) : await ShelvesAsync(ct),
             "author" => await AuthorAsync(ct),
             "search" => await SearchAsync(http, ct),
             _ => null,
@@ -168,9 +169,69 @@ public sealed class OpdsCatalog(
         if (user.IsAuthenticated)
         {
             f.Entries.Add(Nav("shelf", L.Get(Lang, "shelf"), R.Url("shelf"), L.Get(Lang, "shelf.desc"), acquisition: true));
+            f.Entries.Add(Nav("shelves", L.Get(Lang, "shelves"), R.Url("shelves"), L.Get(Lang, "shelves.desc")));
         }
 
         return f;
+    }
+
+    // ------------------------------------------------------------------ statuses & shelves
+
+    /// <summary>URL segments; the names of shelves are never part of a URL, their ids are.</summary>
+    private static readonly (string Segment, ReadingStatus Status)[] Statuses =
+        [("want", ReadingStatus.WantToRead), ("reading", ReadingStatus.Reading), ("finished", ReadingStatus.Finished)];
+
+    private const string Following = "following";
+
+    private async Task<Feed?> ShelvesAsync(CancellationToken ct)
+    {
+        if (await catalog.ShelvesAsync(Scope(), covers: false, ct: ct) is not { } lists)
+        {
+            return null;
+        }
+
+        var f = NewFeed("shelves", L.Get(Lang, "shelves"));
+        CommonLinks(f, "shelves");
+        foreach (var (segment, status) in Statuses)
+        {
+            var count = lists.Statuses[status].Books;
+            f.Entries.Add(Nav("shelves:" + segment, L.Get(Lang, "status." + segment), R.Url("shelves/" + segment), L.Format(Lang, "books.count", count), count, acquisition: true));
+        }
+
+        if (await catalog.FollowsAnythingAsync(Scope(), ct))
+        {
+            f.Entries.Add(Nav("shelves:" + Following, L.Get(Lang, "following"), R.Url("shelves/" + Following), acquisition: true));
+        }
+
+        foreach (var s in lists.Shelves)
+        {
+            f.Entries.Add(Nav("shelves:" + s.Id, s.Name, R.Url($"shelves/{s.Id}"), L.Format(Lang, "books.count", s.Books), s.Books, acquisition: true));
+        }
+
+        return f;
+    }
+
+    private async Task<Feed?> ShelfAsync(string segment, CancellationToken ct)
+    {
+        if (user.Id is null)
+        {
+            return null;
+        }
+
+        var status = Statuses.FirstOrDefault(s => s.Segment == segment).Status;
+        if (status != ReadingStatus.None)
+        {
+            return await BooksFeedAsync("shelves/" + segment, L.Get(Lang, "status." + segment), new BookQuery { Status = status, Sort = BookSort.Shelf }, ct);
+        }
+
+        if (segment == Following)
+        {
+            return await BooksFeedAsync("shelves/" + segment, L.Get(Lang, "following"), new BookQuery { News = true, Sort = BookSort.Shelf }, ct);
+        }
+
+        return R.Long(1) is { } id && await catalog.ShelfNameAsync(Scope(), id, ct) is { } name
+            ? await BooksFeedAsync($"shelves/{id}", name, new BookQuery { OnShelf = id, Sort = BookSort.Shelf }, ct)
+            : null;
     }
 
     private async Task<Feed> LibrariesAsync(CancellationToken ct)
@@ -322,7 +383,7 @@ public sealed class OpdsCatalog(
 
     private async Task<Feed?> AuthorAsync(CancellationToken ct)
     {
-        if (R.Long(1) is not { } id || await catalog.AuthorAsync(id, ct) is not { } author)
+        if (R.Long(1) is not { } id || await catalog.AuthorAsync(Scope(), id, ct) is not { } author)
         {
             return null;
         }
@@ -416,9 +477,9 @@ public sealed class OpdsCatalog(
 
             var title = type switch
             {
-                "a" when id is { } a => L.Format(Lang, "author.books", (await catalog.AuthorAsync(a, ct))?.Name),
-                "s" when id is { } s => L.Format(Lang, "series.books", (await catalog.SeriesNameAsync(s, ct))?.Name),
-                "g" when id is { } g => L.Format(Lang, "genre.books", (await catalog.GenreAsync((int)g, Lang, ct))?.Name),
+                "a" when id is { } a => L.Format(Lang, "author.books", (await catalog.AuthorAsync(Scope(), a, ct))?.Name),
+                "s" when id is { } s => L.Format(Lang, "series.books", (await catalog.SeriesNameAsync(Scope(), s, ct))?.Name),
+                "g" when id is { } g => L.Format(Lang, "genre.books", (await catalog.GenreAsync(Scope(), (int)g, ct))?.Name),
                 "d" => L.Get(Lang, "editions.title"),
                 "u" => L.Get(Lang, "shelf"),
                 _ => L.Get(Lang, "found.books"),
@@ -437,7 +498,7 @@ public sealed class OpdsCatalog(
 
         var result = isAuthors ? await catalog.AuthorsAsync(Scope(), nameQuery, ct) : await catalog.SeriesAsync(Scope(), nameQuery, ct);
         var section = isAuthors ? "authors" : "series";
-        var f = NewFeed($"search:{section}:{type}:{terms}", L.Get(Lang, isAuthors ? "found.authors" : "found.series"), page: page);
+        var f = NewFeed($"search:{section}:{type}:{terms}", L.Get(Lang, (result.Similar ? "similar." : "found.") + section), page: page);
         var self = $"search/{section}/{type}/{terms}";
         var extra = lang == LangCode.All ? null : $"lang={(int)lang}";
         CommonLinks(f, self, PageQuery(page, extra));
@@ -454,7 +515,7 @@ public sealed class OpdsCatalog(
 
     private async Task<Feed> AuthorSeriesAsync(long authorId, CancellationToken ct)
     {
-        var author = await catalog.AuthorAsync(authorId, ct);
+        var author = await catalog.AuthorAsync(Scope(), authorId, ct);
         var f = NewFeed($"author:{authorId}:series", $"{author?.Name}: {L.Get(Lang, "author.series")}");
         CommonLinks(f, $"search/books/as/{authorId}");
         f.Links.Add(new FeedLink(Rel.Up, R.Url($"author/{authorId}"), R.NavType));
@@ -480,8 +541,8 @@ public sealed class OpdsCatalog(
 
     private async Task<string> AuthorSeriesTitleAsync(long authorId, long seriesId, CancellationToken ct)
     {
-        var author = (await catalog.AuthorAsync(authorId, ct))?.Name ?? "";
-        var series = seriesId > 0 ? (await catalog.SeriesNameAsync(seriesId, ct))?.Name : L.Get(Lang, "author.noseries");
+        var author = (await catalog.AuthorAsync(Scope(), authorId, ct))?.Name ?? "";
+        var series = seriesId > 0 ? (await catalog.SeriesNameAsync(Scope(), seriesId, ct))?.Name : L.Get(Lang, "author.noseries");
         return $"{author}: {series}";
     }
 
@@ -492,10 +553,10 @@ public sealed class OpdsCatalog(
         var page = (pageSegment >= 0 ? R.Int(pageSegment) : null) ?? R.Page;
         var scope = Scope();
         var result = await catalog.BooksAsync(scope, query with { Page = page, PageSize = S.MaxItems }, ct);
-        var f = NewFeed(selfPath.Replace('/', ':'), title, acquisition: true, page: page);
+        var f = NewFeed(selfPath.Replace('/', ':'), result.Similar ? L.Get(Lang, "similar.books") : title, acquisition: true, page: page);
         CommonLinks(f, selfPath, PageQuery(page, extraQuery));
 
-        if (query.EditionsOf is null && query.ShelfOf is null)
+        if (query.EditionsOf is null && !query.IsPersonal)
         {
             var hidden = scope.HideDuplicates;
             f.Links.Add(new FeedLink(Rel.Facet, R.Url(selfPath, query: Join(extraQuery, "dupes=hide")), R.AcqType, L.Get(Lang, "dupes.hide"))
@@ -583,8 +644,10 @@ public sealed class OpdsCatalog(
 
         if (S.ShowCovers && b.Cover != CoverState.None)
         {
-            entry.Links.Add(new FeedLink(Rel.Image, R.FileUrl($"cover/{b.Id}"), "image/jpeg"));
-            entry.Links.Add(new FeedLink(Rel.Thumbnail, R.FileUrl($"thumb/{b.Id}"), "image/webp"));
+            // Clients keep covers for long, so another cover gets another URL.
+            var version = b.CoverVersion > 0 ? "?v=" + b.CoverVersion.ToString(CultureInfo.InvariantCulture) : "";
+            entry.Links.Add(new FeedLink(Rel.Image, R.FileUrl($"cover/{b.Id}{version}"), "image/jpeg"));
+            entry.Links.Add(new FeedLink(Rel.Thumbnail, R.FileUrl($"thumb/{b.Id}{version}"), "image/webp"));
         }
 
         foreach (var a in b.Authors)

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { useAuthor, useNames } from '../api/hooks'
+import { FollowButton } from '../components/FollowButton'
 import { InfiniteBooks } from '../components/InfiniteBooks'
 import { PageTitle } from '../components/ui'
 import { displayName } from '../lib/format'
@@ -18,7 +19,7 @@ export default function AuthorPage() {
 
   return (
     <>
-      <PageTitle subtitle={author.data?.name}>{author.data ? displayName(author.data.name) : '…'}</PageTitle>
+      <PageTitle subtitle={author.data?.name} actions={author.data && <FollowButton kind="author" target={authorId} />}>{author.data ? displayName(author.data.name) : '…'}</PageTitle>
       {seriesItems.length > 0 && (
         <div className="mb-6 flex gap-1 border-b border-line" role="tablist">
           {(['all', 'series'] as const).map((x) => (

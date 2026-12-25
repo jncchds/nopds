@@ -8,7 +8,8 @@ public sealed record CoverFile(string Path, string MediaType);
 
 /// <summary>
 /// Extracts covers on first request and caches originals and WebP thumbnails on disk.
-/// Cache keys include the file size so a changed book gets a fresh cover.
+/// Cache keys include the file size, so a changed book gets a fresh cover, and the parser version, so a format that had no
+/// covers before is tried again.
 /// </summary>
 public sealed class CoverService
 {
@@ -26,7 +27,8 @@ public sealed class CoverService
         _parsers = parsers;
     }
 
-    private string Key(Book book) => $"{book.Id}_{book.FileSize}";
+    private string Key(Book book) =>
+        _parsers.VersionOf(book.Format) is > 0 and var version ? $"{book.Id}_{book.FileSize}_v{version}" : $"{book.Id}_{book.FileSize}";
 
     private string ShardDir(Book book)
     {
@@ -125,6 +127,22 @@ public sealed class CoverService
             return null;
         }
 
+        return await WriteThumbnailAsync(cover, thumb, ct);
+    }
+
+    /// <summary>Thumbnail of an uploaded cover (<see cref="CustomCovers"/>), cached under the name of its file.</summary>
+    public async Task<CoverFile> GetThumbnailAsync(string customCover, CancellationToken ct = default)
+    {
+        var dir = Path.Combine(_dir, "custom");
+        Directory.CreateDirectory(dir);
+        var thumb = Path.Combine(dir, Path.GetFileNameWithoutExtension(customCover) + ".thumb.webp");
+        return File.Exists(thumb)
+            ? new CoverFile(thumb, "image/webp")
+            : await WriteThumbnailAsync(new CoverFile(customCover, "image/jpeg"), thumb, ct);
+    }
+
+    private static async Task<CoverFile> WriteThumbnailAsync(CoverFile cover, string thumb, CancellationToken ct)
+    {
         var bytes = await File.ReadAllBytesAsync(cover.Path, ct);
         var data = MakeThumbnail(bytes, ThumbWidth, ThumbHeight);
         if (data is null)

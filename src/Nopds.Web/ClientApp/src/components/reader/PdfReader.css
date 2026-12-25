@@ -1,0 +1,28 @@
+/* On top of pdf.js's own styles. */
+.pdf-reader {
+  --page-bg-color: #fff;
+}
+
+/* Pages in the colors of the theme, unless the reader wants the original ones. */
+.pdf-reader.pdf-adapt-dark {
+  --page-bg-color: #1a1a1a;
+}
+.pdf-reader.pdf-adapt-dark .page canvas {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+.pdf-reader.pdf-adapt-sepia {
+  --page-bg-color: #f8ecd4;
+}
+.pdf-reader.pdf-adapt-sepia .page canvas {
+  mix-blend-mode: multiply;
+}
+
+/* The match the search went to. Its text is transparent: the drawn page shows through. */
+::highlight(nopds-found) {
+  background-color: rgb(209 130 40 / 0.45);
+}
+
+/* Sideways swipes turn pages as long as there is nothing to scroll sideways. */
+.pdf-reader:not(.pdf-wide) {
+  touch-action: pan-y pinch-zoom;
+}

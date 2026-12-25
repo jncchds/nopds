@@ -37,17 +37,20 @@ export function AlphabetBar({
   lang,
   prefix,
   split,
+  filter,
   onPrefix,
 }: {
   kind: 'books' | 'authors' | 'series'
   lang: LangCode
   prefix: string
   split: number
+  /** Counts only the books that pass these filters. */
+  filter?: { language?: string; format?: string }
   onPrefix: (p: string) => void
 }) {
   const { t } = useTranslation()
   const drill = prefix.length > 0 ? prefix : ''
-  const q = useAlphabet(kind, lang, drill)
+  const q = useAlphabet(kind, lang, drill, filter)
   const groups = q.data ?? []
   return (
     <nav className="mb-6" aria-label={t('alphabet.label')}>

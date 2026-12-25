@@ -4,6 +4,10 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Nopds.Infrastructure.Data;
+using Nopds.Web.Auth;
 
 namespace Nopds.Tests.Integration;
 
@@ -31,9 +35,55 @@ public class AuthTests(AppFixture app)
         var second = Cookie(r1);
         Assert.NotEqual(first, second);
 
-        // Reusing the rotated token is treated as theft: it fails and revokes the newer token too.
+        // Later on, reusing the rotated token is treated as theft: it fails and revokes the newer token too.
+        await using (var scope = app.Factory.Services.CreateAsyncScope())
+        {
+            var hash = TokenService.Hash(first["nopds_rt=".Length..]);
+            await scope.ServiceProvider.GetRequiredService<NopdsDbContext>().RefreshTokens.Where(t => t.TokenHash == hash)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        }
+
         Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(client, first)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(client, second)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_page_load_cut_off_while_refreshing_does_not_sign_out()
+    {
+        var client = app.Factory.CreateClient(new() { HandleCookies = false });
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "10.77.0.2");
+        var login = new { userName = AppFixture.AdminUser, password = AppFixture.AdminPassword };
+        var first = Cookie(await client.PostAsJsonAsync("/api/v1/auth/login", login));
+
+        // The browser never got these answers, and two more tabs start with the same cookie.
+        var lost = Cookie(await Refresh(client, first));
+        await Refresh(client, first);
+        var last = await Refresh(client, first);
+        Assert.Equal(HttpStatusCode.OK, last.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Refresh(client, lost)).StatusCode);
+
+        // After signing out none of them works.
+        var end = await Refresh(client, Cookie(last));
+        var logout = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout");
+        logout.Headers.Add("Cookie", Cookie(end));
+        (await client.SendAsync(logout)).EnsureSuccessStatusCode();
+        foreach (var token in new[] { first, lost, Cookie(last), Cookie(end) })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Refresh(client, token)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Many_page_loads_in_a_minute_keep_the_session()
+    {
+        var client = app.Factory.CreateClient(new() { HandleCookies = false });
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "10.77.0.1");
+        var res = await client.PostAsJsonAsync("/api/v1/auth/login", new { userName = AppFixture.AdminUser, password = AppFixture.AdminPassword });
+        for (var i = 0; i < 30; i++)
+        {
+            res = await Refresh(client, Cookie(res));
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        }
     }
 
     [Fact]

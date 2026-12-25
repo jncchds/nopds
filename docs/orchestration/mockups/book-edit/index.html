@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- Mockup of the book edit form (T4). Tokens are copied from ClientApp/src/index.css. ?dark for the dark theme, ?state=conflict or ?state=leave for the notices. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit book: mockup</title>
+<style>
+:root{--bg:#f6f1e8;--surface:#fffcf6;--surface-2:#efe7da;--border:#e2d6c3;--text:#2b2118;--muted:#76675a;--input:#fbf8f2;--accent:#8f4f17;--accent-contrast:#fffaf2;--faint:#8f4f171a;--leaf:#3f6b4f;--leaf-faint:#3f6b4f1a;--danger:#b42318;color-scheme:light}
+.dark{--bg:#15110d;--surface:#211a14;--surface-2:#2b221a;--border:#3b3026;--text:#ece2d2;--muted:#a6978a;--input:#15110d;--accent:#d19a4f;--accent-contrast:#1a130c;--faint:#d19a4f24;--leaf:#86b59a;--leaf-faint:#86b59a1f;--danger:#f07167;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'Inter Variable',Inter,system-ui,sans-serif}
+.shell{display:flex;min-height:100vh}
+aside{width:240px;flex:none;background:var(--surface);border-right:1px solid var(--border);padding:8px 4px}
+aside div{padding:6px 8px;border-radius:6px;white-space:nowrap;overflow:hidden}
+aside .on{background:var(--faint);color:var(--accent)}
+aside i{display:inline-block;width:22px;margin-right:8px;text-align:center;font-style:normal}
+main{flex:1;min-width:0;padding:24px 32px 0}
+.wrap{max-width:1152px;margin:auto}
+h1{font-size:1.4rem;margin:0}
+.sub{color:var(--muted);margin:4px 0 24px}
+.cols{display:grid;grid-template-columns:208px 1fr;gap:24px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px}
+.field{margin-bottom:20px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:4px;min-height:24px}
+.head label,.head .lab{font-weight:500;color:var(--muted)}
+.pill{font-size:12px;border-radius:4px;padding:2px 8px;background:var(--leaf-faint);color:var(--leaf)}
+.input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);padding:6px 10px;font:inherit}
+.focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--faint)}
+.file{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:5px;font-size:12px;color:var(--muted)}
+.link{color:var(--accent);background:none;border:0;padding:0;font:inherit;font-size:12px;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.row .name{flex:1;min-width:0}
+.icon{width:32px;height:32px;flex:none;border:1px solid var(--border);border-radius:6px;background:none;color:var(--muted);font:inherit}
+.icon:disabled{opacity:.35}
+.drop{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:5;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px #0004;overflow:hidden}
+.drop div{padding:7px 12px;display:flex;justify-content:space-between;gap:12px}
+.drop .on{background:var(--faint)}
+.drop span{color:var(--muted);font-size:12px;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:4px;padding:3px 8px;font-size:12px;background:var(--faint);color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;border:1px solid transparent;background:none;color:var(--muted)}
+.primary{background:var(--accent);color:var(--accent-contrast)}
+.secondary{border-color:var(--border);font-weight:500}
+.ghost{font-weight:500}
+.cover{aspect-ratio:2/3;width:100%;border-radius:6px;box-shadow:0 8px 20px #0003;overflow:hidden}
+.side .btn{width:100%;margin-top:8px}
+.bar{position:sticky;bottom:0;margin:24px -32px 0;padding:12px 32px;background:var(--surface);border-top:1px solid var(--border)}
+.bar .in{max-width:1152px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{flex:1}
+.notice{border:1px solid var(--accent);background:var(--faint);border-radius:10px;padding:12px 16px;margin-bottom:20px}
+.shade{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:20;padding:16px}
+.dialog{background:var(--surface);border:1px solid var(--border);border-radius:12px;width:min(26rem,100%);padding:20px}
+.dialog .acts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+[hidden]{display:none!important}
+@media(max-width:768px){
+ aside{width:48px}aside div{padding:6px 9px}aside b,aside span{display:none}
+ main{padding:24px 16px 0}
+ .cols{grid-template-columns:1fr}
+ .side{display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:start}
+ .two{grid-template-columns:1fr}
+ .card{padding:16px}
+ .bar{margin:24px -16px 0;padding:10px 16px}
+ .bar .sp{display:none}.bar .primary{flex:1}.bar .all{order:3;width:100%}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside>
+ <div><i>☰</i><b>.NET OPDS</b></div><div><i>🏠</i><span>Home</span></div><div class="on"><i>📖</i><span>Books</span></div><div><i>👤</i><span>Authors</span></div>
+ <div><i>📚</i><span>Series</span></div><div><i>🏷️</i><span>Genres</span></div><div><i>🗂️</i><span>Folders</span></div><div><i>🔖</i><span>My bookshelf</span></div><div><i>📤</i><span>Upload</span></div><div><i>⚙️</i><span>Settings</span></div>
+</aside>
+<main><div class="wrap">
+ <h1>Edit book</h1>
+ <p class="sub">gaidamaky_1841.fb2 · Changes apply to the catalog only; the book file stays as it is.</p>
+
+ <div class="notice" id="conflict" hidden><strong>Someone else changed this book meanwhile.</strong> Their changes are loaded below and yours are kept. Check the form and save again.</div>
+
+ <div class="cols">
+  <div class="side">
+   <div class="cover"><svg viewBox="0 0 200 300" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7a2e1d"/><stop offset="1" stop-color="#1f1413"/></linearGradient></defs><rect width="200" height="300" fill="url(#g)"/><rect x="12" y="12" width="176" height="276" fill="none" stroke="#d9b36a" stroke-width="1.5"/><text x="100" y="60" fill="#e9d6ae" font-family="Georgia" font-size="13" text-anchor="middle">ТАРАС ШЕВЧЕНКО</text><circle cx="100" cy="160" r="46" fill="none" stroke="#d9b36a"/><path d="M70 190 L100 115 L130 190 Z" fill="#d9b36a" opacity=".55"/><text x="100" y="252" fill="#f4e6c6" font-family="Georgia" font-size="22" text-anchor="middle">Гайдамаки</text></svg></div>
+   <div>
+    <div class="head" style="margin-top:8px"><span class="lab">Cover</span><span class="pill">edited</span></div>
+    <button class="btn secondary">Choose image…</button>
+    <button class="btn secondary">No cover</button>
+    <button class="btn ghost" style="color:var(--accent)">↶ Book's own cover</button>
+    <div class="file">JPEG, PNG or WebP, up to 10 MB</div>
+   </div>
+  </div>
+
+  <div class="card">
+   <div class="field">
+    <div class="head"><label>Title</label><span class="pill">edited</span></div>
+    <input class="input" value="Гайдамаки">
+    <div class="file"><span>In the file: gaidamaky_1841</span><button class="link">↶ Back to the file's value</button></div>
+   </div>
+
+   <div class="field">
+    <div class="head"><span class="lab">Authors</span><span class="pill">edited</span></div>
+    <div class="row"><input class="input name" value="Шевченко Тарас Григорович"><button class="icon" disabled>↑</button><button class="icon">✕</button></div>
+    <div class="row" style="position:relative"><input class="input name focus" value="Кулі">
+      <div class="drop"><div class="on">Куліш Пантелеймон<span>14 books</span></div><div>Куліш Микола<span>6 books</span></div></div><button class="icon">↑</button><button class="icon">✕</button></div>
+    <div style="height:76px"></div>
+    <button class="link">+ Add author</button>
+    <div class="file"><span>Last name first. In the file: Unknown</span><button class="link">↶ Back to the file's value</button></div>
+   </div>
+
+   <div class="field">
+    <div class="head"><span class="lab">Series</span></div>
+    <div class="row"><input class="input name" value="Поеми"><input class="input" style="width:72px" value="2" aria-label="Number"><button class="icon">✕</button></div>
+    <button class="link">+ Add series</button>
+   </div>
+
+   <div class="field">
+    <div class="head"><label>Genres</label><span class="pill">edited</span></div>
+    <div class="chips"><span class="chip">Poetry ✕</span><span class="chip">Classic prose ✕</span></div>
+    <input class="input" placeholder="Add a genre…">
+    <div class="file"><span>In the file: empty</span><button class="link">↶ Back to the file's value</button></div>
+   </div>
+
+   <div class="two">
+    <div class="field"><div class="head"><label>Language</label></div><input class="input" value="uk"><div class="file">Ukrainian</div></div>
+    <div class="field"><div class="head"><label>Date</label></div><input class="input" value="1841"></div>
+   </div>
+
+   <div class="field" style="margin-bottom:0">
+    <div class="head"><label>Annotation</label></div>
+    <textarea class="input" rows="6">Історико-героїчна поема про Коліївщину, народне повстання 1768 року. Перший історичний роман у віршах в українській літературі.</textarea>
+   </div>
+  </div>
+ </div>
+
+ <div class="bar"><div class="in"><button class="btn ghost all">↶ Reset everything to the file</button><span class="sp"></span><button class="btn secondary">Cancel</button><button class="btn primary">Save</button></div></div>
+</div></main></div>
+
+<div class="shade" id="leave" hidden><div class="dialog"><strong>Leave without saving?</strong><div style="margin-top:6px;color:var(--muted)">Your changes to this book will be lost.</div><div class="acts"><button class="btn secondary">Leave</button><button class="btn primary">Keep editing</button></div></div></div>
+<script>
+const p=new URLSearchParams(location.search);if(p.has('dark'))document.documentElement.classList.add('dark');
+const s=document.getElementById(p.get('state'));if(s)s.hidden=false
+</script>
+</body>
+</html>

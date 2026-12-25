@@ -5,6 +5,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { api } from '../../api/client'
 import type { AppSettings } from '../../api/types'
 import { ErrorBox, Loading, Toggle } from '../../components/ui'
+import { MailSection } from './MailSection'
 
 export default function AppSettingsPage() {
   const { t } = useTranslation()
@@ -12,7 +13,12 @@ export default function AppSettingsPage() {
   const q = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api<AppSettings>('/admin/settings') })
   if (q.isLoading) return <Loading />
   if (q.error) return <ErrorBox error={q.error} />
-  return <SettingsForm initial={q.data!} onSaved={() => qc.invalidateQueries({ queryKey: ['config'] })} t={t} />
+  return (
+    <div className="space-y-6">
+      <SettingsForm initial={q.data!} onSaved={() => qc.invalidateQueries({ queryKey: ['config'] })} t={t} />
+      <MailSection />
+    </div>
+  )
 }
 
 function SettingsForm({ initial, onSaved, t }: { initial: AppSettings; onSaved: () => void; t: (k: string) => string }) {

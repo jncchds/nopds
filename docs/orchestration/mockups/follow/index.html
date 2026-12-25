@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Mockup of following authors and series (T8). Tokens are copied from ClientApp/src/index.css. ?view=author|new|list|home|settings|messages (several with commas), &dark for the dark theme. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Following: mockup</title>
+<style>
+:root{--bg:#f6f1e8;--surface:#fffcf6;--border:#e2d6c3;--text:#2b2118;--muted:#76675a;--input:#fbf8f2;--accent:#8f4f17;--accent-contrast:#fffaf2;--faint:#8f4f171a;--leaf:#3f6b4f;--leaf-faint:#3f6b4f1a;--danger:#b42318;--success:#2f7a45;color-scheme:light}
+.dark{--bg:#15110d;--surface:#211a14;--border:#3b3026;--text:#ece2d2;--muted:#a6978a;--input:#15110d;--accent:#d19a4f;--accent-contrast:#1a130c;--faint:#d19a4f24;--leaf:#86b59a;--leaf-faint:#86b59a1f;--danger:#f07167;--success:#6fcf8a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'Inter Variable',Inter,system-ui,sans-serif}
+.cap{background:var(--text);color:var(--bg);padding:6px 16px;font-size:12px;font-weight:600}
+.shell{display:flex;border-bottom:1px solid var(--border)}
+aside{width:240px;flex:none;background:var(--surface);border-right:1px solid var(--border);padding:8px 4px}
+aside div{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;white-space:nowrap}
+aside .on{background:var(--faint);color:var(--accent)}
+aside i{width:22px;text-align:center;font-style:normal;position:relative;flex:none}
+aside span{flex:1}
+.n{flex:none!important;background:var(--accent);color:var(--accent-contrast);border-radius:9px;padding:0 6px;font-size:11px;line-height:18px;font-weight:700;min-width:18px;text-align:center}
+.dot{display:none}
+main{flex:1;min-width:0;padding:24px 32px}
+.wrap{max-width:1152px;margin:auto}.narrow{max-width:768px;margin:0}
+h1{font-size:1.4rem;margin:0}h2{font-size:1.1rem;margin:0;font-weight:600}
+p{margin:0}.muted{color:var(--muted)}.small{font-size:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.sec{padding:20px;margin-bottom:24px}
+.title{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;border:1px solid transparent;background:none;color:var(--muted);white-space:nowrap}
+.primary{background:var(--accent);color:var(--accent-contrast)}.secondary{border-color:var(--border);font-weight:500}.ghost{font-weight:500}.following{border-color:var(--accent);color:var(--accent);background:var(--faint);font-weight:500}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:20px 0}
+.tabs span{padding:8px 16px;color:var(--muted);margin-bottom:-1px;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs .sel{border-color:var(--accent);color:var(--text);font-weight:500}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:24px 16px}
+.c{aspect-ratio:2/3;border-radius:6px;color:#fff;display:grid;place-items:center;font-size:20px;font-weight:700;position:relative;text-align:center;padding:8px;margin-bottom:8px}
+.c em{position:absolute;top:6px;left:6px;font:700 10px/18px Inter,system-ui,sans-serif;background:var(--accent);color:var(--accent-contrast);border-radius:4px;padding:0 6px}
+.c+b{display:block;line-height:1.3;font-weight:600}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:8px}
+.row>div{flex:1;min-width:0}.row b{font-weight:600}
+.head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px}
+.link{color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:12px;margin:22px 0 38px}.stats .card{padding:16px}.stats b{display:block;font-size:22px;font-weight:600}
+.tog{display:flex;gap:12px;padding:6px 0}.box{width:16px;height:16px;margin-top:2px;border-radius:3px;border:1px solid var(--muted);flex:none;display:grid;place-items:center;font-size:11px}.box.y{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast)}
+.in{border:1px solid var(--border);border-radius:6px;background:var(--input);padding:6px 10px;min-height:34px;flex:1 1 224px;min-width:0}
+.form{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.lab{font-weight:500;color:var(--muted)}
+.sub{border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin:10px 0 0 28px}
+.ok{color:var(--success)}.bad{color:var(--danger)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.tg{background:#dfe9e2;border-radius:12px;padding:16px;color:#111}.dark .tg{background:#0e1621;color:#f5f5f5}
+.bub{background:#fff;border-radius:12px 12px 12px 4px;padding:10px 12px;max-width:380px}.dark .bub{background:#182533}
+.kb{max-width:380px;margin-top:4px;display:grid;gap:4px}.kb span{background:#7f9a89;color:#fff;border-radius:8px;text-align:center;padding:8px 6px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dark .kb span{background:#22394d}
+.mail{padding:16px 18px}.mail pre{font:13px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 0;border-top:1px solid var(--border);padding-top:14px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(max-width:768px){
+ aside{width:48px}aside span,aside b,aside .n{display:none}aside div{padding:6px 8px}
+ .dot{display:block;position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:9px;background:var(--accent)}
+ main{padding:24px 16px}.two{grid-template-columns:1fr}.sub{margin-left:0}.covers{gap:20px 16px}.tabs span{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<svg style="display:none">
+ <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
+<div id="v"></div>
+<script>
+const q = new URLSearchParams(location.search)
+if (q.has('dark')) document.documentElement.classList.add('dark')
+const icon = (n) => `<svg><use href="#${n}"/></svg>`
+const nav = (on) => `<aside><div><i>☰</i><b>Home library</b></div>${[['home', '🏠', 'Home'], ['', '📖', 'Books'], ['authors', '👤', 'Authors'], ['', '📚', 'Series'], ['', '🏷️', 'Genres'], ['', '🗂️', 'Folders'], ['', '🔖', 'My shelves'], ['follow', '🔔', 'Following'], ['', '📤', 'Upload'], ['settings', '⚙️', 'Settings']]
+  .map(([id, i, t]) => `<div class="${id && id === on ? 'on' : ''}"><i>${i}${id === 'follow' ? '<u class="dot"></u>' : ''}</i><span>${t}</span>${id === 'follow' ? '<u class="n" style="text-decoration:none">3</u>' : ''}</div>`).join('')}</aside>`
+const book = ([t, a, c, s, isNew]) => `<div><div class="c" style="background:${c}">${t.split(' ').map((w) => w[0]).join('').slice(0, 3)}${isNew ? '<em>NEW</em>' : ''}</div><b>${t}</b><span class="muted small">${a}${s ? `<br>${s}` : ''}</span></div>`
+const news = [['Тигролови', 'Іван Багряний', '#355c7d', '', 1], ['The Fifth Season', 'N. K. Jemisin', '#6c3f4b', 'The Broken Earth #1', 1], ['Mort', 'Terry Pratchett', '#3f6b4f', 'Discworld #4', 1]]
+const older = [['Reaper Man', 'Terry Pratchett', '#7a5b2e', 'Discworld #11'], ['Сад Гетсиманський', 'Іван Багряний', '#4a4e69', ''], ['Sourcery', 'Terry Pratchett', '#386775', 'Discworld #5']]
+const V = {
+  author: ['The Follow button on an author page; the series page has the same one', 'authors', () => `
+   <div class="title"><h1>Terry Pratchett</h1><button class="btn secondary">${icon('bell')} Follow</button></div><p class="muted">Pratchett Terry</p>
+   <p class="muted small" style="margin:14px 0 8px">After a click (point at it or focus it: “Unfollow”):</p>
+   <div class="title"><h1>Terry Pratchett</h1><button class="btn following">${icon('check')} Following</button></div><p class="muted">Pratchett Terry</p>
+   <div class="tabs"><span class="sel">All books</span><span>By series</span></div>
+   <div class="covers">${[news[2], older[0], older[2]].map((b) => book(b.slice(0, 4))).join('')}</div>`],
+  new: ['Following: new books. The count in the menu goes away when this page has been opened', 'follow', () => `
+   <h1>Following</h1><p class="muted">Only you see whom and what you follow.</p>
+   <div class="tabs"><span class="sel">New books</span><span>Authors and series (4)</span></div>
+   <div class="covers">${[...news, ...older].map(book).join('')}</div>`],
+  list: ['Following: authors and series', 'follow', () => `
+   <h1>Following</h1><p class="muted">Only you see whom and what you follow.</p>
+   <div class="tabs"><span>New books</span><span class="sel">Authors and series (4)</span></div>
+   ${[['👤', 'Іван Багряний', '7 books'], ['👤', 'N. K. Jemisin', '1 book'], ['📚', 'Discworld', '41 books'], ['👤', 'Ursula K. Le Guin', 'No books right now. You stay informed when one arrives.']]
+    .map(([i, n, c]) => `<div class="card row"><span>${i}</span><div><b>${n}</b><br><span class="muted small">${c}</span></div><button class="btn secondary">Unfollow</button></div>`).join('')}
+   <p class="muted" style="margin-top:16px">New books are listed here. You can also get them <span class="link">by Telegram or mail</span>.</p>`],
+  home: ['Home page: only while there are books you haven’t seen', 'home', () => `
+   <h1 style="font-size:1.85rem">Home library</h1><p class="muted">Books of the family</p>
+   <div class="stats">${[['12 480', 'Books'], ['5 210', 'Authors'], ['1 034', 'Series'], ['212', 'Genres']].map(([n, t]) => `<div class="card"><b>${n}</b><span class="muted">${t}</span></div>`).join('')}</div>
+   <div class="head"><h2 style="font-size:1.25rem">New from what you follow <span class="n" style="vertical-align:3px;padding:2px 7px">3</span></h2><span class="link">All</span></div>
+   <div class="covers">${news.map((b) => book(b.slice(0, 4))).join('')}</div>`],
+  settings: ['Settings: notices. Without mail or without the bot, that part is not shown', 'settings', () => `<div class="narrow">
+   <h1 style="margin-bottom:20px">Settings</h1>
+   <section class="card sec"><h2>New books from what you follow</h2><p class="muted" style="margin:4px 0 14px">They are always listed under <span class="link">Following</span>. Choose whether you want to be told as well.</p>
+    <div class="tog"><span class="box y">✓</span><div><b style="font-weight:500">By Telegram</b><br><span class="muted small">The bot writes to @olena_reads, one message for all new books.</span></div></div>
+    <div class="tog"><span class="box y">✓</span><div><b style="font-weight:500">By mail</b><br><span class="muted small">To olena@example.org, at most once a day. <span class="link">Change address</span></span></div></div>
+   </section>
+   <p class="muted small" style="margin-bottom:8px">Before an address is confirmed:</p>
+   <section class="card sec">
+    <div class="tog"><span class="box"></span><div><b style="font-weight:500" class="muted">By Telegram</b><br><span class="muted small">First link your Telegram account, below on this page.</span></div></div>
+    <div class="tog"><span class="box"></span><div><b style="font-weight:500">By mail</b><br><span class="muted small">First confirm your mail address.</span></div></div>
+    <div class="sub"><span class="lab">Your mail address</span><div class="form"><div class="in">olena@example.org</div><button class="btn secondary">Send code</button></div><p class="muted small">Not the address of your e-reader: that one only gets books.</p>
+     <p class="ok" style="margin:12px 0 6px">We sent a code to olena@example.org. It is valid for 30 minutes.</p>
+     <span class="lab">Code from the mail</span><div class="form"><div class="in" style="flex:0 1 160px;letter-spacing:.2em">418 205</div><button class="btn primary">Confirm</button></div></div>
+   </section>
+   <p class="muted small" style="margin-bottom:8px">When the bot can't write to you any more:</p>
+   <section class="card sec"><div class="tog"><span class="box"></span><div><b style="font-weight:500">By Telegram</b><br><span class="bad small">Switched off: you have blocked the bot. Unblock it in Telegram, then switch this on again.</span></div></div></section>
+  </div>`],
+  messages: ['What arrives, and the page behind the unsubscribe link', '', () => `<div class="two">
+   <div><h2 style="margin-bottom:10px">Telegram</h2><div class="tg"><div class="bub">🔔 <b>New books from what you follow: 14</b><br><br><b>Тигролови</b><br>Багряний Іван<br><br><b>The Fifth Season</b><br>Jemisin N. K. · <i>The Broken Earth #1</i><br><br><b>Mort</b><br>Pratchett Terry · <i>Discworld #4</i><br><br><span style="opacity:.7">… and so on up to 10 books</span><br><br>And 4 more.</div>
+    <div class="kb"><span>Тигролови — Багряний Іван</span><span>The Fifth Season — Jemisin N. K.</span><span>Mort — Pratchett Terry</span><span>Show all »</span></div></div>
+    <p class="muted small" style="margin:8px 0 24px">A button opens the book's card in the bot, with download and “want to read”.</p>
+    <h2 style="margin-bottom:10px">Telegram: books of an author</h2><div class="tg"><div class="bub">Books found</div><div class="kb"><span>Mort — Pratchett Terry [epub]</span><span>Sourcery — Pratchett Terry [fb2]</span><span>🔔 Follow this author</span></div></div></div>
+   <div><h2 style="margin-bottom:10px">Mail</h2><div class="card mail"><span class="muted">From</span> Home library &lt;library@example.org&gt;<br><span class="muted">To</span> olena@example.org<br><span class="muted">Subject</span> <b>New books from what you follow: 3</b><pre>New in Home library:
+
+- Тигролови
+  Багряний Іван
+  https://books.example.org/book/8121
+
+- The Fifth Season
+  Jemisin N. K. · The Broken Earth #1
+  https://books.example.org/book/8124
+
+- Mort
+  Pratchett Terry · Discworld #4
+  https://books.example.org/book/8130
+
+All new books: https://books.example.org/following
+
+You get this mail because you follow authors or series in Home library.
+Stop these mails: https://books.example.org/unsubscribe/6f1c…</pre></div>
+    <h2 style="margin:24px 0 10px">Unsubscribe page, without signing in</h2><div class="card sec" style="text-align:center;margin:0"><h2>Stop mail about new books?</h2><p class="muted" style="margin:8px 0 16px">Home library will send you no more mails about new books. You keep following your authors and series.</p><button class="btn primary">Stop these mails</button></div></div></div>`],
+}
+document.getElementById('v').innerHTML = (q.get('view') ?? Object.keys(V).join(',')).split(',').map((k) => {
+  const [cap, on, body] = V[k]
+  return `<div class="cap">${cap}</div><div class="shell">${on ? nav(on) : ''}<main><div class="wrap">${body()}</div></main></div>`
+}).join('')
+</script>
+</body>
+</html>

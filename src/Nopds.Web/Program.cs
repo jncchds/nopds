@@ -12,6 +12,7 @@ using Nopds.Infrastructure;
 using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
+using Nopds.Mail;
 using Nopds.Scanner;
 using Nopds.Telegram;
 using Nopds.Web.Auth;
@@ -70,13 +71,20 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<SsoAccounts>();
 builder.Services.AddScoped<ScopeFactory>();
 builder.Services.AddScoped<BookFiles>();
+builder.Services.AddScoped<ReadingProgress>();
 builder.Services.AddScoped<Covers>();
 builder.Services.AddScoped<OpdsCatalog>();
 builder.Services.AddNopdsScanner();
+builder.Services.AddNopdsMail();
 builder.Services.AddNopdsTelegram();
 builder.Services.AddSingleton<IScanObserver, ScanHubObserver>();
+builder.Services.AddSingleton(new FollowTimes());
+builder.Services.AddSingleton<FollowWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<FollowWorker>());
 builder.Services.AddSingleton(sp => new CoverService(nopds.CacheDir, sp.GetRequiredService<BookParsers>()));
-builder.Services.AddSingleton(sp => new ConversionService(nopds.CacheDir, sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ILogger<ConversionService>>()));
+builder.Services.AddSingleton(_ => new CustomCovers(nopds.DataDir));
+builder.Services.AddSingleton(sp => new ConversionService(nopds.CacheDir, sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ILogger<ConversionService>>(),
+    sp.GetRequiredService<CustomCovers>()));
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -126,6 +134,11 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(AuthEndpoints.RateLimitPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Every page load refreshes, and a refused refresh signs the browser out. A household shares one address, and
+    // nobody guesses a refresh token, so this limit is only there against floods.
+    o.AddPolicy(AuthEndpoints.RefreshLimitPolicy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 300, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -148,6 +161,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>()
         .InitializeAsync(nopds.AutoMigrate, nopds.AdminUser, nopds.AdminPassword, nopds.AdminForce);
+    await app.Services.GetRequiredService<MailStore>().LoadAsync();
     var uploadPath = string.IsNullOrWhiteSpace(nopds.UploadPath) ? null : Path.GetFullPath(nopds.UploadPath, builder.Environment.ContentRootPath);
     await app.Services.GetRequiredService<UploadLibrary>().InitializeAsync(
         scope.ServiceProvider.GetRequiredService<NopdsDbContext>(), uploadPath, nopds.UploadMaxMegabytes, app.Logger);
@@ -157,6 +171,7 @@ app.UseForwardedHeaders();
 app.UseResponseCompression();
 app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>
     ex is not null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error : Serilog.Events.LogEventLevel.Debug);
+app.UseSecurityHeaders();
 app.UseDefaultFiles();
 app.MapStaticAssets();
 app.UseRateLimiter();
@@ -182,8 +197,13 @@ var api = app.MapGroup("/api/v1");
 api.MapAuthEndpoints();
 api.MapBrowseEndpoints();
 api.MapReadingEndpoints();
+api.MapShelfEndpoints();
+api.MapMarkEndpoints();
 api.MapUploadEndpoints(nopds.UploadMaxMegabytes);
+api.MapBookEditEndpoints();
 api.MapAdminEndpoints();
+api.MapMailEndpoints();
+api.MapFollowEndpoints();
 app.MapHub<ScanHub>("/hubs/scan");
 app.MapOpds();
 app.MapKosync();

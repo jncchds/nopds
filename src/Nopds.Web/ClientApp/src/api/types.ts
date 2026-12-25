@@ -10,6 +10,8 @@ export interface Page<T> {
   pageSize: number
   hasNext: boolean
   total?: number
+  /** Nothing has the searched words; these come close. */
+  similar?: boolean
 }
 
 export interface AuthorRef { id: number; name: string }
@@ -28,13 +30,25 @@ export interface BookSummary {
   registeredAt: string
   annotation?: string
   cover: CoverState
+  /** Grows when the cover changes; part of its URL. */
+  coverVersion: number
   authors: AuthorRef[]
   series: SeriesInfo[]
   genres: GenreRef[]
   editions: number
   /** Set for books users uploaded. */
   upload?: UploadInfo
+  /** The user's status and progress, when there is either. */
+  reading?: { status: ReadingStatus; progress: number }
 }
+
+export type ReadingStatus = 'none' | 'wantToRead' | 'reading' | 'finished'
+
+export type CoverRef = Pick<BookSummary, 'id' | 'title' | 'format' | 'cover' | 'coverVersion'>
+export interface BookListInfo { books: number; covers: CoverRef[] }
+export interface ShelfInfo extends BookListInfo { id: number; name: string; contains: boolean }
+/** The user's own lists; `contains` is about the book asked for. */
+export interface ShelfOverview { statuses: Record<Exclude<ReadingStatus, 'none'>, BookListInfo>; history: BookListInfo; shelves: ShelfInfo[] }
 
 export interface UploadInfo { id: number; isPrivate: boolean; mine: boolean; uploadedBy?: string; uploadedAt: string }
 
@@ -59,7 +73,85 @@ export interface BookDetails {
   convertTargets: string[]
   onShelf: boolean
   koreaderHash?: string
+  /** The user may correct the book's metadata and cover. */
+  canEdit: boolean
+  /** Format the book is sent to an e-reader in; absent when it can't be sent. */
+  sendAs?: string
 }
+
+export type MailProvider = 'smtp' | 'google'
+export type MailSecurity = 'startTls' | 'tls' | 'none'
+export type SecretState = 'none' | 'stored' | 'unreadable'
+export interface MailSettings {
+  enabled: boolean
+  provider: MailProvider
+  host: string
+  port: number
+  security: MailSecurity
+  userName: string
+  passwordState: SecretState
+  senderAddress: string
+  senderName: string
+  maxAttachmentMb: number
+  googleClientId: string
+  googleSecretState: SecretState
+  googleState: 'notConnected' | 'connected' | 'expired' | 'unreadable'
+  /** Address of the connected account; the sender of its mails. */
+  googleAccount: string
+  publicUrl: string
+  googleCallbackPath: string
+  /** Everything needed is there, and mail is on. */
+  configured: boolean
+}
+
+export type MailFailure =
+  | 'off' | 'connect' | 'tls' | 'certificate' | 'signIn' | 'sender' | 'recipient' | 'refused' | 'tooLarge'
+  | 'timeout' | 'noAddress' | 'missing' | 'unsupported' | 'conversion' | 'tooMany' | 'busy' | 'error'
+
+/** The last sending of a book to the user's e-reader. */
+export interface BookMail {
+  bookId: number
+  address: string
+  format: string
+  state: 'queued' | 'sending' | 'sent' | 'failed'
+  at: string
+  failure?: MailFailure
+  size?: number
+  limit?: number
+}
+export interface SendInfo {
+  format: string
+  /** Of the file as it would be sent; absent when it has to be converted first. */
+  size?: number
+  limit: number
+  address?: string
+  mail?: BookMail
+}
+export interface EReader { address?: string; sender: string }
+
+export interface GenreValue { code: string; name: string }
+/** Authors are "Last First Middle", as in the catalog. */
+export interface EditValues {
+  title: string
+  authors: string[]
+  series: { name: string; number: number }[]
+  genres: GenreValue[]
+  lang?: string
+  docDate?: string
+  annotation?: string
+}
+export type EditField = keyof EditValues
+export interface EditForm {
+  /** Sent back with a save; absent while nothing is edited. */
+  version?: string
+  values: EditValues
+  /** What the book file says. */
+  original: EditValues
+  edited: (EditField | 'cover')[]
+  cover: 'own' | 'none' | 'custom'
+  coverVersion: number
+}
+export interface GenreListSection { key: string; name: string; genres: GenreValue[] }
 
 export interface NamedCount { id: number; name: string; books: number }
 export interface AlphabetGroup { prefix: string; count: number }
@@ -68,6 +160,8 @@ export interface GenreInfo { id: number; code: string; name: string; section: st
 export interface LibraryInfo { id: number; name: string; books: number; lastScanFinishedAt?: string; isUploads?: boolean }
 export interface CatalogNode { id: number; name: string; path: string; type: 'directory' | 'zip' | 'inpx' | 'inp'; libraryId?: number }
 export interface CatalogListing { current?: CatalogNode; breadcrumbs: CatalogNode[]; children: CatalogNode[]; books: Page<BookSummary> }
+/** Languages (without region) and formats of the visible books, most frequent first. */
+export interface FilterValues { languages: string[]; formats: string[] }
 export interface Stats { books: number; authors: number; series: number; genres: number; libraries: number; lastScan?: string }
 
 export interface SiteConfig {
@@ -90,6 +184,8 @@ export interface SiteConfig {
   uploads?: { libraryId: number; extensions: string[]; maxMegabytes: number }
   /** User name of the running Telegram bot; absent when the bot is off. */
   telegramBot?: string
+  /** True when the library can send mail; absent otherwise. */
+  mail?: boolean
 }
 
 export interface User {
@@ -111,7 +207,29 @@ export interface User {
 export interface AuthResponse { accessToken: string; expiresAt: string; user: User }
 
 export interface ShelfItem { book: BookSummary; progress: number; finished: boolean; lastOpenedAt: string }
-export interface Progress { bookId: number; location?: string; progress: number; finished: boolean; lastOpenedAt: string }
+/** Newest reading position: `location` when it came from the web reader, `koreaderPosition` when from KOReader. */
+export interface Progress { bookId: number; location?: string; koreaderPosition?: string; progress: number; finished: boolean; updatedAt?: string }
+
+export type MarkColor = 'yellow' | 'green' | 'blue' | 'pink'
+
+/** A place (bookmark) or passage (highlight) the user marked in a book. */
+export interface BookMark {
+  id: number
+  kind: 'bookmark' | 'highlight'
+  /** EPUB CFI, or the page of a PDF. */
+  location: string
+  progress: number
+  chapter?: string
+  quote?: string
+  before?: string
+  after?: string
+  color: MarkColor
+  note?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type NewMark = Pick<BookMark, 'kind' | 'location' | 'progress'> & Partial<Pick<BookMark, 'chapter' | 'quote' | 'before' | 'after' | 'color' | 'note'>>
 
 // ---- admin
 export interface LibraryDto {
@@ -194,3 +312,17 @@ export interface AdminUser {
 }
 
 export interface DirListing { path: string; parent?: string; entries: { name: string; path: string }[] }
+
+export type FollowKind = 'author' | 'series'
+
+/** `target`: id of the author or series; missing while there is no book of it. */
+export interface Follow { id: number; kind: FollowKind; name: string; target?: number; books: number }
+
+/** `upTo` goes back to the server when the user has seen the books. */
+export interface UnseenNews { count: number; upTo: number; books: number[] }
+
+/** A way to be told that the server doesn't offer is missing. */
+export interface Notices {
+  telegram?: { on: boolean; linked: boolean; blocked: boolean; name?: string }
+  mail?: { on: boolean; address?: string; newAddress?: string; suggested?: string }
+}

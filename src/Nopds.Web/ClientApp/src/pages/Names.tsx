@@ -1,27 +1,19 @@
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import type { LangCode } from '../api/types'
 import { useConfig, useNames } from '../api/hooks'
 import { AlphabetBar, LangTabs } from '../components/Alphabet'
 import { Empty, ErrorBox, Loading, LoadMore, PageTitle } from '../components/ui'
+import { useUrlParams } from '../hooks/useUrlParams'
 
 /** Authors or series index with language tabs and letter navigation. */
 export default function Names({ kind }: { kind: 'authors' | 'series' }) {
   const { t } = useTranslation()
-  const [params, setParams] = useSearchParams()
+  const [params, update] = useUrlParams()
   const config = useConfig()
   const lang = (params.get('lang') as LangCode) ?? 'all'
   const prefix = params.get('prefix') ?? ''
   const q = useNames(kind, { lang: lang === 'all' ? undefined : lang, q: prefix || undefined, match: 'begins' })
-
-  const update = (patch: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(params)
-    for (const [k, v] of Object.entries(patch)) {
-      if (v) next.set(k, v)
-      else next.delete(k)
-    }
-    setParams(next, { replace: true })
-  }
 
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
   return (

@@ -22,8 +22,8 @@ export function displayName(lastFirst: string) {
   return parts.length > 1 ? `${parts.slice(1).join(' ')} ${parts[0]}` : lastFirst
 }
 
-/** Formats the reader (foliate-js) opens directly. */
-const NATIVE_READER_FORMATS = ['epub', 'kepub', 'fb2', 'mobi', 'azw', 'azw3', 'cbz']
+/** Formats the reader opens directly: PDF with pdf.js, the others with foliate-js. */
+const NATIVE_READER_FORMATS = ['epub', 'kepub', 'fb2', 'mobi', 'azw', 'azw3', 'cbz', 'pdf']
 
 /**
  * How the reader opens a book: the file itself, the server's EPUB conversion of it (DOCX, RTF, TXT, ...;
@@ -33,4 +33,14 @@ export function readerSource(format: string, conversions: readonly string[]): 'n
   const f = format.toLowerCase()
   if (NATIVE_READER_FORMATS.includes(f)) return 'native'
   return conversions.includes(f) ? 'epub' : undefined
+}
+
+/** "uk" → "Ukrainian" in the interface language; codes the browser does not know stay as they are. */
+export function languageName(code: string, uiLanguage: string) {
+  try {
+    const name = new Intl.DisplayNames([uiLanguage], { type: 'language' }).of(code) ?? code
+    return name === code ? code : name.charAt(0).toLocaleUpperCase(uiLanguage) + name.slice(1)
+  } catch {
+    return code
+  }
 }

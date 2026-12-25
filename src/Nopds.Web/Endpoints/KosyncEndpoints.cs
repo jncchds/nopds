@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Nopds.Domain.Entities;
 using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Identity;
+using Nopds.Web.Infrastructure;
 
 namespace Nopds.Web.Endpoints;
 
@@ -25,7 +25,8 @@ public static class KosyncEndpoints
                 ? Results.Json(new { message = "Unauthorized" }, statusCode: 401)
                 : Results.Ok(new { authorized = "OK" }));
 
-        g.MapPut("/syncs/progress", async (ProgressBody body, HttpContext http, NopdsDbContext db, CancellationToken ct) =>
+        g.MapPut("/syncs/progress", async (ProgressBody body, HttpContext http, NopdsDbContext db, ScopeFactory scopes, ReadingProgress progress,
+            CancellationToken ct) =>
         {
             var user = await AuthAsync(http, db, ct);
             if (user is null)
@@ -38,39 +39,9 @@ public static class KosyncEndpoints
                 return Results.Json(new { message = "Invalid request" }, statusCode: 403);
             }
 
-            var now = DateTimeOffset.UtcNow;
-            var row = await db.KoreaderProgress.FirstOrDefaultAsync(p => p.UserId == user.Id && p.Document == body.Document, ct);
-            if (row is null)
-            {
-                row = new KoreaderProgress { UserId = user.Id, Document = body.Document, Progress = body.Progress };
-                db.KoreaderProgress.Add(row);
-            }
-
-            row.Progress = body.Progress.Length > 2048 ? body.Progress[..2048] : body.Progress;
-            row.Percentage = Math.Clamp(body.Percentage ?? 0, 0, 1);
-            row.Device = body.Device;
-            row.DeviceId = body.Device_id;
-            row.UpdatedAt = now;
-
-            // Mirror into the shelf/progress of the matching book, if we know the document hash.
-            var bookId = await db.Books.Where(b => b.KoreaderHash == body.Document).Select(b => (long?)b.Id).FirstOrDefaultAsync(ct);
-            if (bookId is { } id)
-            {
-                var state = await db.ReadingStates.FirstOrDefaultAsync(r => r.UserId == user.Id && r.BookId == id, ct);
-                if (state is null)
-                {
-                    db.ReadingStates.Add(new ReadingState { UserId = user.Id, BookId = id, Progress = row.Percentage, LastOpenedAt = now, Finished = row.Percentage >= 0.999 });
-                }
-                else
-                {
-                    state.Progress = row.Percentage;
-                    state.LastOpenedAt = now;
-                    state.Finished = state.Finished || row.Percentage >= 0.999;
-                }
-            }
-
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new { document = body.Document, timestamp = now.ToUnixTimeSeconds() });
+            var savedAt = await progress.SaveKoreaderAsync(
+                scopes.For(user), user.Id, body.Document, body.Progress, body.Percentage ?? 0, body.Device, body.Device_id, ct);
+            return Results.Ok(new { document = body.Document, timestamp = savedAt.ToUnixTimeSeconds() });
         });
 
         g.MapGet("/syncs/progress/{document}", async (string document, HttpContext http, NopdsDbContext db, CancellationToken ct) =>

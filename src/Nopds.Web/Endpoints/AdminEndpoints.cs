@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Nopds.Domain.Entities;
+using Nopds.Formats.Covers;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Identity;
@@ -91,7 +92,7 @@ public static class AdminEndpoints
             return Results.Ok(ToDto(lib, await db.Books.CountAsync(b => b.LibraryId == id && b.DeletedAt == null, ct)));
         });
 
-        g.MapDelete("/libraries/{id:int}", async (int id, NopdsDbContext db, ScanCoordinator scans, CancellationToken ct) =>
+        g.MapDelete("/libraries/{id:int}", async (int id, NopdsDbContext db, ScanCoordinator scans, CustomCovers covers, CancellationToken ct) =>
         {
             if (await db.Libraries.AnyAsync(l => l.Id == id && l.IsUploads, ct))
             {
@@ -104,6 +105,7 @@ public static class AdminEndpoints
             await db.Catalogs.Where(c => c.LibraryId == id).ExecuteDeleteAsync(ct);
             await db.Libraries.Where(l => l.Id == id).ExecuteDeleteAsync(ct);
             await LibraryScanner.CleanupAsync(db, id, ct);
+            await RemoveUnusedCoversAsync(db, covers, ct);
             StatsInvalidation.Invalidate();
             return Results.NoContent();
         });
@@ -292,18 +294,23 @@ public static class AdminEndpoints
             return Results.Ok(all.Skip(Math.Max(0, all.Length - n)).Where(l => l.Length > 0));
         });
 
-        g.MapPost("/maintenance/cleanup", async (NopdsDbContext db, CancellationToken ct) =>
+        g.MapPost("/maintenance/cleanup", async (NopdsDbContext db, CustomCovers covers, CancellationToken ct) =>
         {
             foreach (var id in await db.Libraries.Select(l => l.Id).ToListAsync(ct))
             {
                 await LibraryScanner.CleanupAsync(db, id, ct);
             }
 
+            await RemoveUnusedCoversAsync(db, covers, ct);
             await db.RefreshTokens.Where(t => t.ExpiresAt < DateTimeOffset.UtcNow || t.RevokedAt != null).ExecuteDeleteAsync(ct);
             StatsInvalidation.Invalidate();
             return Results.NoContent();
         });
     }
+
+    /// <summary>Uploaded covers whose edits are gone, e.g. with their library.</summary>
+    private static async Task RemoveUnusedCoversAsync(NopdsDbContext db, CustomCovers covers, CancellationToken ct) =>
+        covers.DeleteUnused((await db.BookEdits.Where(e => e.CoverFile != null).Select(e => e.CoverFile!).ToListAsync(ct)).ToHashSet());
 
     private static string NormalizeRoot(string path) =>
         string.IsNullOrWhiteSpace(path) ? string.Empty : Path.GetFullPath(path.Trim());

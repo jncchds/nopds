@@ -1,46 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
-import { Copy, KeyRound, RefreshCw } from 'lucide-react'
+import { KeyRound, RefreshCw } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { User } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { LANGUAGES, detectLanguage, rememberLanguage } from '../i18n'
-import { PageTitle, Toggle } from '../components/ui'
+import { CopyField, PageTitle, Section, Toggle } from '../components/ui'
 import { useDownloadFormats } from '../hooks/useDownloadFormats'
 import { useConfig } from '../api/hooks'
 import { TelegramLink } from '../components/TelegramLink'
-
-function Section({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="card p-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {description && <p className="mt-1 mb-4 text-sm muted">{description}</p>}
-      <div className={description ? '' : 'mt-4'}>{children}</div>
-    </section>
-  )
-}
-
-function CopyField({ value, label }: { value: string; label: string }) {
-  const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
-  return (
-    <label className="block">
-      <span className="label">{label}</span>
-      <div className="flex gap-2">
-        <input className="input font-mono text-xs" readOnly value={value} onFocus={(e) => e.target.select()} />
-        <button
-          type="button"
-          className="btn-secondary shrink-0"
-          onClick={() => navigator.clipboard.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}
-        >
-          <Copy className="h-4 w-4" /> {copied ? t('common.copied') : t('common.copy')}
-        </button>
-      </div>
-    </label>
-  )
-}
+import { NoticesSection } from '../components/NoticesSection'
+import { EReaderSection } from '../components/EReaderSection'
 
 export default function Settings() {
   const { t, i18n } = useTranslation()
@@ -156,11 +128,15 @@ export default function Settings() {
         <p className="mt-2 text-xs muted">{user.kosyncConfigured ? t('settings.kosyncOn') : t('settings.kosyncOff')} {msg.kosync}</p>
       </Section>
 
+      {config.data?.mail && <EReaderSection />}
+
       {(config.data?.telegramBot || user.telegramLinked) && (
         <Section title={t('settings.telegram')} description={t('settings.telegramHint')}>
           <TelegramLink bot={config.data?.telegramBot} />
         </Section>
       )}
+
+      <NoticesSection />
 
       <Section title={t('settings.password')} description={user.hasPassword ? undefined : t('settings.noPasswordHint')}>
         <form onSubmit={changePassword} className="grid gap-3 sm:grid-cols-3">

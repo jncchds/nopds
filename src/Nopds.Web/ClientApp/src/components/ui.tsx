@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { Copy, Loader2 } from 'lucide-react'
 import clsx from 'clsx'
 
 export function Spinner({ className }: { className?: string }) {
@@ -24,6 +24,17 @@ export function ErrorBox({ error }: { error: unknown }) {
     <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
       <strong>{t('common.error')}:</strong> {message}
     </div>
+  )
+}
+
+/** How many new things there are; screen readers get the words. */
+export function CountBadge({ count }: { count: number }) {
+  const { t } = useTranslation()
+  return (
+    <span className="inline-block min-w-[1.15rem] shrink-0 rounded-full bg-accent px-1.5 text-center text-[0.7rem] leading-[1.15rem] font-bold text-accent-contrast tabular-nums">
+      <span aria-hidden>{count > 999 ? '999+' : count}</span>
+      <span className="sr-only">{t('follows.newCount', { count })}</span>
+    </span>
   )
 }
 
@@ -76,11 +87,22 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 }
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
+  // A dialog removed while it is open does not give the focus back by itself.
+  const [before] = useState(() => document.activeElement)
+  useEffect(() => () => {
+    if (before instanceof HTMLElement) before.focus({ preventScroll: true })
+  }, [before])
   useEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) d.showModal()
+    if (open && !d.open) {
+      d.showModal()
+      // showModal focuses the first button, which is the one that closes.
+      const body = d.querySelector('[data-modal-body]')
+      body?.querySelector<HTMLElement>(':is(input, select, textarea, .btn-primary):not(:disabled)')?.focus()
+    }
     if (!open && d.open) d.close()
   }, [open])
   return (
@@ -92,9 +114,40 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     >
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <h2 className="font-semibold">{title}</h2>
-        <button className="btn-ghost px-2 py-1" onClick={onClose} aria-label="Close">✕</button>
+        <button className="btn-ghost px-2 py-1" onClick={onClose} aria-label={t('reader.close')}>✕</button>
       </div>
-      <div className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
+      <div data-modal-body className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
     </dialog>
+  )
+}
+
+export function Section({ title, children, description, id }: { id?: string; title: string; description?: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id} className="card scroll-mt-20 p-5">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {description && <p className="mt-1 mb-4 text-sm muted">{description}</p>}
+      <div className={description ? '' : 'mt-4'}>{children}</div>
+    </section>
+  )
+}
+
+/** A value to copy elsewhere. */
+export function CopyField({ value, label }: { value: string; label: string }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  return (
+    <label className="block">
+      <span className="label">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        <input className="input min-w-0 flex-1 basis-56 font-mono text-xs" readOnly value={value} onFocus={(e) => e.target.select()} />
+        <button
+          type="button"
+          className="btn-secondary shrink-0"
+          onClick={() => navigator.clipboard.writeText(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}
+        >
+          <Copy className="h-4 w-4" /> {copied ? t('common.copied') : t('common.copy')}
+        </button>
+      </div>
+    </label>
   )
 }

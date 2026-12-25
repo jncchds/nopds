@@ -17,7 +17,7 @@ namespace Nopds.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
@@ -178,6 +178,10 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("cover");
 
+                    b.Property<int>("CoverVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("cover_version");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -234,6 +238,10 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("library_id");
 
+                    b.Property<short>("ParserVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("parser_version");
+
                     b.Property<DateTimeOffset>("RegisteredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registered_at");
@@ -243,6 +251,11 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("rel_path");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text");
 
                     b.Property<string>("SearchTitle")
                         .IsRequired()
@@ -283,6 +296,12 @@ namespace Nopds.Infrastructure.Data.Migrations
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("LibraryId", "RelPath", "EntryName"), false);
 
+                    b.HasIndex(new[] { "SearchText" }, "ix_books_search_text_trgm")
+                        .HasDatabaseName("ix_books_search_text_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "SearchText" }, "ix_books_search_text_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "SearchText" }, "ix_books_search_text_trgm"), new[] { "gin_trgm_ops" });
+
                     b.HasIndex(new[] { "SearchTitle" }, "ix_books_search_title_trgm")
                         .HasDatabaseName("ix_books_search_title_trgm");
 
@@ -315,6 +334,65 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.ToTable("book_authors", (string)null);
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.BookEdit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CoverFile")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cover_file");
+
+                    b.Property<string>("EntryName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("entry_name");
+
+                    b.Property<int>("Fields")
+                        .HasColumnType("integer")
+                        .HasColumnName("fields");
+
+                    b.Property<int>("LibraryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Original")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("original");
+
+                    b.Property<string>("RelPath")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("rel_path");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_book_edits");
+
+                    b.HasIndex("LibraryId", "RelPath", "EntryName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_book_edits_library_id_rel_path_entry_name");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("LibraryId", "RelPath", "EntryName"), false);
+
+                    b.ToTable("book_edits", (string)null);
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.BookGenre", b =>
                 {
                     b.Property<long>("BookId")
@@ -332,6 +410,86 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_book_genres_genre_id");
 
                     b.ToTable("book_genres", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.BookMark", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("After")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("after");
+
+                    b.Property<string>("Before")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("before");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<string>("Chapter")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("chapter");
+
+                    b.Property<short>("Color")
+                        .HasColumnType("smallint")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("note");
+
+                    b.Property<double>("Progress")
+                        .HasColumnType("double precision")
+                        .HasColumnName("progress");
+
+                    b.Property<string>("Quote")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("quote");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_book_marks");
+
+                    b.HasIndex("BookId")
+                        .HasDatabaseName("ix_book_marks_book_id");
+
+                    b.HasIndex("UserId", "BookId")
+                        .HasDatabaseName("ix_book_marks_user_id_book_id");
+
+                    b.ToTable("book_marks", (string)null);
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.BookSeries", b =>
@@ -355,6 +513,40 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_book_series_series_id");
 
                     b.ToTable("book_series", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.BookStatus", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<bool>("ByHand")
+                        .HasColumnType("boolean")
+                        .HasColumnName("by_hand");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.HasKey("UserId", "BookId")
+                        .HasName("pk_book_statuses");
+
+                    b.HasIndex("BookId")
+                        .HasDatabaseName("ix_book_statuses_book_id");
+
+                    b.HasIndex("UserId", "Status", "ChangedAt")
+                        .HasDatabaseName("ix_book_statuses_user_id_status_changed_at");
+
+                    b.ToTable("book_statuses", (string)null);
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.Catalog", b =>
@@ -409,6 +601,131 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_catalogs_library_id_path");
 
                     b.ToTable("catalogs", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.Follow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("key");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_follows");
+
+                    b.HasIndex("Kind", "Key")
+                        .HasDatabaseName("ix_follows_kind_key");
+
+                    b.HasIndex("UserId", "Kind", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_follows_user_id_kind_key");
+
+                    b.ToTable("follows", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowKnown", b =>
+                {
+                    b.Property<long>("FollowId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("follow_id");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<long>("Work")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work");
+
+                    b.Property<string>("ContentKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_key");
+
+                    b.Property<short>("State")
+                        .HasColumnType("smallint")
+                        .HasColumnName("state");
+
+                    b.HasKey("FollowId", "BookId", "Work")
+                        .HasName("pk_follow_known");
+
+                    b.ToTable("follow_known", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowNews", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<DateTimeOffset>("FoundAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("found_at");
+
+                    b.Property<bool>("MailPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mail_pending");
+
+                    b.Property<bool>("TelegramPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telegram_pending");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("Work")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work");
+
+                    b.HasKey("Id")
+                        .HasName("pk_follow_news");
+
+                    b.HasIndex("UserId", "BookId")
+                        .HasDatabaseName("ix_follow_news_user_id_book_id");
+
+                    b.HasIndex("UserId", "Work")
+                        .IsUnique()
+                        .HasDatabaseName("ix_follow_news_user_id_work");
+
+                    b.ToTable("follow_news", (string)null);
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.Genre", b =>
@@ -585,6 +902,95 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.ToTable("libraries", (string)null);
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.NoticeSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("CodeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("code_expires_at");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<int>("CodeTries")
+                        .HasColumnType("integer")
+                        .HasColumnName("code_tries");
+
+                    b.Property<string>("Lang")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("lang");
+
+                    b.Property<bool>("Mail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mail");
+
+                    b.Property<string>("MailAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("mail_address");
+
+                    b.Property<int>("MailFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("mail_failures");
+
+                    b.Property<DateTimeOffset?>("MailRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mail_retry_at");
+
+                    b.Property<DateTimeOffset?>("MailSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mail_sent_at");
+
+                    b.Property<string>("NewAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("new_address");
+
+                    b.Property<long>("SeenUpTo")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seen_up_to");
+
+                    b.Property<bool>("Telegram")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telegram");
+
+                    b.Property<bool>("TelegramBlocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telegram_blocked");
+
+                    b.Property<int>("TelegramFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("telegram_failures");
+
+                    b.Property<DateTimeOffset?>("TelegramRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("telegram_retry_at");
+
+                    b.Property<DateTimeOffset?>("TelegramSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("telegram_sent_at");
+
+                    b.Property<string>("UnsubscribeToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("unsubscribe_token");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_notice_settings");
+
+                    b.HasIndex("UnsubscribeToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notice_settings_unsubscribe_token");
+
+                    b.ToTable("notice_settings", (string)null);
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.ReadingState", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -615,6 +1021,15 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Property<double>("Progress")
                         .HasColumnType("double precision")
                         .HasColumnName("progress");
+
+                    b.Property<string>("ProgressSession")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("progress_session");
+
+                    b.Property<DateTimeOffset?>("ProgressUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("progress_updated_at");
 
                     b.HasKey("UserId", "BookId")
                         .HasName("pk_reading_states");
@@ -746,6 +1161,72 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.ToTable("settings", (string)null);
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.Shelf", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_key");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shelves");
+
+                    b.HasIndex("UserId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_shelves_user_id_name_key");
+
+                    b.ToTable("shelves", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.ShelfBook", b =>
+                {
+                    b.Property<long>("ShelfId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shelf_id");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.HasKey("ShelfId", "BookId")
+                        .HasName("pk_shelf_books");
+
+                    b.HasIndex("BookId")
+                        .HasDatabaseName("ix_shelf_books_book_id");
+
+                    b.ToTable("shelf_books", (string)null);
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Upload", b =>
                 {
                     b.Property<long>("Id")
@@ -823,6 +1304,11 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("EReaderAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("e_reader_address");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -1014,6 +1500,18 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Book");
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.BookEdit", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_edits_libraries_library_id");
+
+                    b.Navigation("Library");
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.BookGenre", b =>
                 {
                     b.HasOne("Nopds.Domain.Entities.Book", "Book")
@@ -1033,6 +1531,25 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Book");
 
                     b.Navigation("Genre");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.BookMark", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_marks_books_book_id");
+
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_marks_users_user_id");
+
+                    b.Navigation("Book");
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.BookSeries", b =>
@@ -1056,6 +1573,25 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Series");
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.BookStatus", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_statuses_books_book_id");
+
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_statuses_users_user_id");
+
+                    b.Navigation("Book");
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Catalog", b =>
                 {
                     b.HasOne("Nopds.Domain.Entities.Library", "Library")
@@ -1076,6 +1612,36 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.Follow", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_follows_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowKnown", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Follow", null)
+                        .WithMany()
+                        .HasForeignKey("FollowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_follow_known_follows_follow_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowNews", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_follow_news_users_user_id");
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.KoreaderProgress", b =>
                 {
                     b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
@@ -1084,6 +1650,16 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_koreader_progress_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.NoticeSettings", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Nopds.Domain.Entities.NoticeSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notice_settings_users_user_id");
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.ReadingState", b =>
@@ -1113,6 +1689,37 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_refresh_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.Shelf", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shelves_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.ShelfBook", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shelf_books_books_book_id");
+
+                    b.HasOne("Nopds.Domain.Entities.Shelf", "Shelf")
+                        .WithMany("Books")
+                        .HasForeignKey("ShelfId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shelf_books_shelves_shelf_id");
+
+                    b.Navigation("Book");
+
+                    b.Navigation("Shelf");
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.Upload", b =>
@@ -1153,6 +1760,11 @@ namespace Nopds.Infrastructure.Data.Migrations
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.Series", b =>
+                {
+                    b.Navigation("Books");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.Shelf", b =>
                 {
                     b.Navigation("Books");
                 });

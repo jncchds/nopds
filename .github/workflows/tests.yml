@@ -1,0 +1,51 @@
+name: Tests
+
+# Checks only: this workflow has no secrets and never publishes anything (see docker.yml for images).
+on:
+  push:
+    branches: ["task/**", improvements]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.x"
+
+      # Integration tests start PostgreSQL through Testcontainers on the runner's Docker.
+      - name: Run tests
+        run: dotnet test tests/Nopds.Tests/Nopds.Tests.csproj --configuration Release
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/Nopds.Web/ClientApp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22" # as in docker/Dockerfile
+          cache: npm
+          cache-dependency-path: src/Nopds.Web/ClientApp/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:i18n
+      - run: npm test
+      - run: npm run build

@@ -1,0 +1,7 @@
+# Used by .github/workflows/image.yml on top of docker-compose.yml: the upload library, as the README describes it.
+services:
+  nopds:
+    environment:
+      Nopds__UploadPath: "/uploads"
+    volumes:
+      - ./uploads:/uploads

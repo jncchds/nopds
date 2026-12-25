@@ -29,6 +29,12 @@ public class Book
     /// <summary>Normalized title used for sorting and prefix/substring search.</summary>
     public required string SearchTitle { get; set; }
 
+    /// <summary>
+    /// Words of the title, authors and series, for word search (<see cref="Text.SearchWords.TextOf"/>).
+    /// Whatever changes one of them has to set it again.
+    /// </summary>
+    public string SearchText { get; set; } = "";
+
     public string? Annotation { get; set; }
     public string? DocDate { get; set; }
     public string? Lang { get; set; }
@@ -43,7 +49,17 @@ public class Book
     /// <summary>KOReader partial MD5 document hash, used to match sync progress to books.</summary>
     public string? KoreaderHash { get; set; }
 
+    /// <summary>Version of the format's parser that read the file; older ones are read again on the next scan.</summary>
+    public short ParserVersion { get; set; }
+
     public CoverState Cover { get; set; }
+
+    /// <summary>Grows whenever the cover may have changed; part of cover URLs, which browsers keep for a week.</summary>
+    public int CoverVersion { get; set; }
+
+    /// <summary>Corrections to the book; only set where the catalog loads a book to serve its files (not mapped).</summary>
+    public BookEdit? Edit { get; set; }
+
     public DateTimeOffset? DeletedAt { get; set; }
 
     public List<BookAuthor> Authors { get; set; } = [];

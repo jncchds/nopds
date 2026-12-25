@@ -16,7 +16,12 @@ const Genres = lazy(() => import('./pages/Genres'))
 const Folders = lazy(() => import('./pages/Folders'))
 const Search = lazy(() => import('./pages/Search'))
 const BookPage = lazy(() => import('./pages/BookPage'))
+const EditBook = lazy(() => import('./pages/EditBook'))
 const Shelf = lazy(() => import('./pages/Shelf'))
+const Shelves = lazy(() => import('./pages/Shelves'))
+const ShelfPage = lazy(() => import('./pages/ShelfPage'))
+const Following = lazy(() => import('./pages/Following'))
+const Unsubscribe = lazy(() => import('./pages/Unsubscribe'))
 const Upload = lazy(() => import('./pages/Upload'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Reader = lazy(() => import('./pages/Reader'))
@@ -48,6 +53,7 @@ export default function App() {
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/unsubscribe/:token" element={<Unsubscribe />} />
         <Route path="/read/:id" element={<Guard><Reader /></Guard>} />
         <Route element={<Guard><Layout /></Guard>}>
           <Route index element={<Home />} />
@@ -63,7 +69,11 @@ export default function App() {
           <Route path="folders/:libraryId/:catalogId" element={<Folders />} />
           <Route path="search" element={<Search />} />
           <Route path="book/:id" element={<BookPage />} />
+          <Route path="book/:id/edit" element={<Guard user><EditBook /></Guard>} />
           <Route path="shelf" element={<Guard user><Shelf /></Guard>} />
+          <Route path="shelves" element={<Guard user><Shelves /></Guard>} />
+          <Route path="shelves/:id" element={<Guard user><ShelfPage /></Guard>} />
+          <Route path="following" element={<Guard user><Following /></Guard>} />
           <Route path="upload" element={<Guard user><Upload /></Guard>} />
           <Route path="settings" element={<Guard user><Settings /></Guard>} />
           <Route path="admin" element={<Guard admin><AdminLayout /></Guard>}>

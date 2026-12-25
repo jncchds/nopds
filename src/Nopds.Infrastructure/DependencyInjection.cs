@@ -32,6 +32,11 @@ public static class DependencyInjection
         services.AddSingleton<SettingsStore>();
         services.AddScoped<DatabaseInitializer>();
         services.AddScoped<Browse.CatalogService>();
+        services.AddScoped<Reading.UserShelves>();
+        services.AddScoped<Reading.UserMarks>();
+        services.AddScoped<Follows.FollowService>();
+        services.AddSingleton(new Follows.NoticeTimes());
+        services.AddSingleton<Follows.NoticeSender>();
         services.AddSingleton<Uploads.UploadLibrary>();
         return services;
     }

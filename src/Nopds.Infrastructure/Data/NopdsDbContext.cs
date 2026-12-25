@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Nopds.Domain.Entities;
 using Nopds.Infrastructure.Identity;
 
@@ -17,10 +19,24 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
     public DbSet<Series> Series => Set<Series>();
     public DbSet<BookSeries> BookSeries => Set<BookSeries>();
     public DbSet<ReadingState> ReadingStates => Set<ReadingState>();
+    public DbSet<BookStatus> BookStatuses => Set<BookStatus>();
+    public DbSet<Shelf> Shelves => Set<Shelf>();
+    public DbSet<ShelfBook> ShelfBooks => Set<ShelfBook>();
+    public DbSet<BookMark> BookMarks => Set<BookMark>();
     public DbSet<KoreaderProgress> KoreaderProgress => Set<KoreaderProgress>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<Upload> Uploads => Set<Upload>();
+    public DbSet<BookEdit> BookEdits => Set<BookEdit>();
+    public DbSet<Follow> Follows => Set<Follow>();
+    public DbSet<FollowKnown> FollowKnown => Set<FollowKnown>();
+    public DbSet<FollowNews> FollowNews => Set<FollowNews>();
+    public DbSet<NoticeSettings> NoticeSettings => Set<NoticeSettings>();
+
+    /// <summary>Values are replaced as a whole, never changed in place, so comparing references is enough.</summary>
+    private static readonly ValueConverter<BookFields, string> BookFieldsJson = new(
+        v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+        v => JsonSerializer.Deserialize<BookFields>(v, JsonSerializerOptions.Default)!);
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -38,6 +54,7 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.Property(u => u.PreferredFormat).HasMaxLength(16);
             e.Property(u => u.TelegramUsername).HasMaxLength(64);
             e.Property(u => u.KosyncKeyHash).HasMaxLength(64);
+            e.Property(u => u.EReaderAddress).HasMaxLength(254);
         });
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("user_claims");
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>().ToTable("user_logins");
@@ -74,11 +91,13 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.Property(x => x.DocDate).HasMaxLength(32);
             e.Property(x => x.Lang).HasMaxLength(16);
             e.Property(x => x.KoreaderHash).HasMaxLength(32);
+            e.Ignore(x => x.Edit);
 
             e.HasIndex(x => new { x.LibraryId, x.RelPath, x.EntryName }).IsUnique().AreNullsDistinct(false);
             e.HasIndex(x => x.CatalogId);
             e.HasIndex(x => new { x.LibraryId, x.LangCode, x.SearchTitle });
             e.HasIndex(x => x.SearchTitle, "ix_books_search_title_trgm").HasDatabaseName("ix_books_search_title_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.HasIndex(x => x.SearchText, "ix_books_search_text_trgm").HasDatabaseName("ix_books_search_text_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
             e.HasIndex(x => x.DupGroupKey);
             e.HasIndex(x => x.ContentHash);
             e.HasIndex(x => x.KoreaderHash);
@@ -143,6 +162,43 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.HasKey(x => new { x.UserId, x.BookId });
             e.HasIndex(x => new { x.UserId, x.LastOpenedAt });
             e.Property(x => x.Location).HasMaxLength(2048);
+            e.Property(x => x.ProgressSession).HasMaxLength(64);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BookStatus>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.BookId });
+            e.HasIndex(x => new { x.UserId, x.Status, x.ChangedAt });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Shelf>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(Shelf.MaxName);
+            e.Property(x => x.NameKey).HasMaxLength(Shelf.MaxName);
+            e.HasIndex(x => new { x.UserId, x.NameKey }).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ShelfBook>(e =>
+        {
+            e.HasKey(x => new { x.ShelfId, x.BookId });
+            e.HasOne(x => x.Shelf).WithMany(x => x.Books).HasForeignKey(x => x.ShelfId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BookMark>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.BookId });
+            e.Property(x => x.Location).HasMaxLength(BookMark.MaxLocation);
+            e.Property(x => x.Chapter).HasMaxLength(BookMark.MaxChapter);
+            e.Property(x => x.Quote).HasMaxLength(BookMark.MaxQuote);
+            e.Property(x => x.Before).HasMaxLength(BookMark.MaxContext);
+            e.Property(x => x.After).HasMaxLength(BookMark.MaxContext);
+            e.Property(x => x.Note).HasMaxLength(BookMark.MaxNote);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -175,6 +231,53 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.HasIndex(x => x.UserId);
             e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<BookEdit>(e =>
+        {
+            e.Property(x => x.RelPath).HasMaxLength(2048);
+            e.Property(x => x.EntryName).HasMaxLength(1024);
+            e.Property(x => x.CoverFile).HasMaxLength(64);
+            e.Property(x => x.Values).HasColumnType("jsonb").HasConversion(BookFieldsJson);
+            e.Property(x => x.Original).HasColumnType("jsonb").HasConversion(BookFieldsJson);
+            e.Ignore(x => x.Merged);
+            e.HasIndex(x => new { x.LibraryId, x.RelPath, x.EntryName }).IsUnique().AreNullsDistinct(false);
+            e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Follow>(e =>
+        {
+            e.Property(x => x.Key).HasMaxLength(256);
+            e.Property(x => x.Name).HasMaxLength(256);
+            e.HasIndex(x => new { x.UserId, x.Kind, x.Key }).IsUnique();
+            e.HasIndex(x => new { x.Kind, x.Key });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<FollowKnown>(e =>
+        {
+            e.HasKey(x => new { x.FollowId, x.BookId, x.Work });
+            e.Property(x => x.ContentKey).HasMaxLength(32);
+            e.HasOne<Follow>().WithMany().HasForeignKey(x => x.FollowId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<FollowNews>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.Work }).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.BookId });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<NoticeSettings>(e =>
+        {
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.Lang).HasMaxLength(8);
+            e.Property(x => x.MailAddress).HasMaxLength(254);
+            e.Property(x => x.NewAddress).HasMaxLength(254);
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+            e.Property(x => x.UnsubscribeToken).HasMaxLength(64);
+            e.HasIndex(x => x.UnsubscribeToken).IsUnique();
+            e.HasOne<AppUser>().WithOne().HasForeignKey<NoticeSettings>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Setting>(e =>

@@ -1,3 +1,5 @@
+using Nopds.Domain.Entities;
+
 namespace Nopds.Formats;
 
 public sealed record SeriesRef(string Name, int Number);
@@ -20,4 +22,7 @@ public sealed class BookMetadata
     public string? DocDate { get; set; }
     public string? Annotation { get; set; }
     public CoverImage? Cover { get; set; }
+
+    /// <summary>Fields a person corrected in the catalog: they win over the file's own metadata, even when empty.</summary>
+    public EditedFields Edited { get; set; }
 }

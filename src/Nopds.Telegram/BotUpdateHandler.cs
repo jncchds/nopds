@@ -6,13 +6,17 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nopds.Conversion;
+using Nopds.Domain.Entities;
 using Nopds.Domain.Text;
 using Nopds.Formats;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
+using Nopds.Infrastructure.Follows;
 using Nopds.Infrastructure.Identity;
+using Nopds.Infrastructure.Reading;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
+using Nopds.Mail;
 using Nopds.Scanner;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
@@ -59,7 +63,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             else if (update.CallbackQuery is { Data: { } data, Message: { } cbMessage } cb)
             {
                 await bot.AnswerCallbackQuery(cb.Id, cancellationToken: ct);
-                await OnCallbackAsync(bot, cbMessage.Chat.Id, cbMessage.Id, cb.From, data, ct);
+                await OnCallbackAsync(bot, cbMessage.Chat.Id, cbMessage, cb.From, data, ct);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -301,7 +305,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         await bot.SendMessage(chat, L.Format(lang, "tg.linked", user.UserName ?? string.Empty) + "\n\n" + L.Get(lang, "tg.welcome"), cancellationToken: ct);
     }
 
-    private async Task OnCallbackAsync(ITelegramBotClient bot, long chat, int messageId, User from, string data, CancellationToken ct)
+    private async Task OnCallbackAsync(ITelegramBotClient bot, long chat, Message message, User from, string data, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
@@ -327,11 +331,23 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             case "b" when p.Length == 2:
                 await BookCardAsync(bot, chat, sp, caller, long.Parse(p[1]), ct);
                 break;
+            case "w" when p.Length == 3:
+                await SetWantAsync(bot, chat, message.Id, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
+                break;
+            case "f" when p.Length == 4:
+                await SetFollowAsync(bot, chat, message, sp, caller, p[1] == "a" ? FollowKind.Author : FollowKind.Series, long.Parse(p[2]), p[3] == "1", ct);
+                break;
+            case "n" when p.Length == 2 && caller.User is not null:
+                await BooksAsync(bot, chat, sp, caller, new BookQuery { News = true, Sort = BookSort.Shelf }, "n", int.Parse(p[1]), ct);
+                break;
             case "d" when p.Length == 3:
                 await SendBookAsync(bot, chat, sp, caller, long.Parse(p[1]), p[2], ct);
                 break;
+            case "e" when p.Length == 2:
+                await SendToEReaderAsync(bot, chat, sp, caller, long.Parse(p[1]), ct);
+                break;
             case "u" when p.Length == 3:
-                await SetPrivacyAsync(bot, chat, messageId, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
+                await SetPrivacyAsync(bot, chat, message.Id, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
                 break;
         }
     }
@@ -368,7 +384,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.more"), $"q:{kind}:{qid}:{page + 1}")]);
         }
 
-        var title = L.Get(caller.Lang, kind == 'a' ? "found.authors" : "found.series");
+        var title = L.Get(caller.Lang, (result.Similar ? "similar." : "found.") + (kind == 'a' ? "authors" : "series"));
         await bot.SendMessage(chat, $"{title}: {text}", replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
     }
 
@@ -394,7 +410,13 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.more"), $"{pagePrefix}:{page + 1}")]);
         }
 
-        await bot.SendMessage(chat, L.Get(caller.Lang, "found.books"), replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
+        if (caller.User is { } user && (query.AuthorId ?? query.SeriesId) is { } target)
+        {
+            var kind = query.AuthorId is null ? FollowKind.Series : FollowKind.Author;
+            rows.Add([FollowButton(caller.Lang, kind, target, await sp.GetRequiredService<FollowService>().FindAsync(user.Id, kind, target, ct) is not null)]);
+        }
+
+        await bot.SendMessage(chat, L.Get(caller.Lang, result.Similar ? "similar.books" : "found.books"), replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
     }
 
     private async Task BookCardAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, CancellationToken ct)
@@ -431,9 +453,25 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             html.Append("\n\n").Append(WebUtility.HtmlEncode(Trim(b.Annotation, 700)));
         }
 
+        await bot.SendMessage(chat, html.ToString(), parseMode: ParseMode.Html, replyMarkup: CardKeyboard(caller, b, conversion, sp.GetRequiredService<BookMailer>()), cancellationToken: ct);
+    }
+
+    private static InlineKeyboardMarkup CardKeyboard(Caller caller, BookSummary b, ConversionService conversion, BookMailer mailer)
+    {
         var buttons = new List<InlineKeyboardButton> { InlineKeyboardButton.WithCallbackData($"⬇ {b.Format.ToUpperInvariant()}", $"d:{b.Id}:-") };
         buttons.AddRange(conversion.TargetsFor(b.Format).Select(f => InlineKeyboardButton.WithCallbackData($"⬇ {f.ToUpperInvariant()}", $"d:{b.Id}:{f}")));
         var rows = new List<InlineKeyboardButton[]> { buttons.ToArray() };
+        if (caller.User is not null && mailer.FormatFor(b.Format) is not null)
+        {
+            rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.send"), $"e:{b.Id}")]);
+        }
+
+        if (caller.User is not null)
+        {
+            var wanted = b.Reading?.Status == ReadingStatus.WantToRead;
+            rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, wanted ? "tg.unwant" : "tg.want"), $"w:{b.Id}:{(wanted ? 0 : 1)}")]);
+        }
+
         foreach (var a in b.Authors.Take(2))
         {
             rows.Add([InlineKeyboardButton.WithCallbackData($"👤 {Trim(a.Name, 40)}", $"a:{a.Id}:1")]);
@@ -444,8 +482,78 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             rows.Add([InlineKeyboardButton.WithCallbackData($"📚 {Trim(s.Name, 40)}", $"s:{s.Id}:1")]);
         }
 
-        await bot.SendMessage(chat, html.ToString(), parseMode: ParseMode.Html, replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
+        return new InlineKeyboardMarkup(rows);
     }
+
+    /// <summary>Puts the book on the user's "want to read" list or takes it off, and shows that on the card's button.</summary>
+    private async Task SetWantAsync(ITelegramBotClient bot, long chat, int messageId, IServiceProvider sp, Caller caller, long id, bool want, CancellationToken ct)
+    {
+        var catalog = sp.GetRequiredService<CatalogService>();
+        if (caller.User is not { } user || !await catalog.CanSeeBookAsync(caller.Scope, id, ct))
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        var shelves = sp.GetRequiredService<UserShelves>();
+        await (want ? shelves.SetStatusAsync(user.Id, id, ReadingStatus.WantToRead, ct) : shelves.UnplanAsync(user.Id, id, ct));
+        if (await catalog.BookAsync(caller.Scope, id, ct) is { } book)
+        {
+            await bot.EditMessageReplyMarkup(chat, messageId, CardKeyboard(caller, book, sp.GetRequiredService<ConversionService>(), sp.GetRequiredService<BookMailer>()), cancellationToken: ct);
+        }
+    }
+
+    private static InlineKeyboardButton FollowButton(string lang, FollowKind kind, long target, bool following) => InlineKeyboardButton.WithCallbackData(
+        L.Get(lang, following ? "tg.unfollow" : kind == FollowKind.Author ? "tg.followAuthor" : "tg.followSeries"),
+        $"f:{(kind == FollowKind.Author ? 'a' : 's')}:{target}:{(following ? 0 : 1)}");
+
+    /// <summary>Follows the author or series whose books are listed, or stops, and shows that on the button below the list.</summary>
+    private async Task SetFollowAsync(ITelegramBotClient bot, long chat, Message message, IServiceProvider sp, Caller caller, FollowKind kind, long target, bool follow,
+        CancellationToken ct)
+    {
+        var follows = sp.GetRequiredService<FollowService>();
+        var result = FollowResult.NotFound;
+        if (caller.User is { } user)
+        {
+            if (follow)
+            {
+                (result, _) = await follows.FollowAsync(caller.Scope, kind, target, ct);
+            }
+            else
+            {
+                result = FollowResult.Ok;
+                if (await follows.FindAsync(user.Id, kind, target, ct) is { } id)
+                {
+                    await follows.UnfollowAsync(user.Id, id, ct);
+                }
+            }
+        }
+
+        if (result != FollowResult.Ok)
+        {
+            await bot.SendMessage(chat, result == FollowResult.TooMany ? L.Format(caller.Lang, "tg.followTooMany", Follow.MaxPerUser) : L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        if (message.ReplyMarkup is not { } markup)
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, follow ? "tg.followed" : "tg.unfollowed"), cancellationToken: ct);
+            return;
+        }
+
+        // The other buttons stay, whatever page they show.
+        var rows = markup.InlineKeyboard.Select(row => row.Select(b => b.CallbackData?.StartsWith("f:", StringComparison.Ordinal) == true
+            ? FollowButton(caller.Lang, kind, target, follow) : b).ToArray()).ToArray();
+        await bot.EditMessageReplyMarkup(chat, message.Id, new InlineKeyboardMarkup(rows), cancellationToken: ct);
+        if (follow && await NeedsHintAsync(sp, caller.User!.Id, ct))
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, "tg.followed"), cancellationToken: ct);
+        }
+    }
+
+    /// <summary>Following alone sends nothing; whoever has not switched notices on is told where to do that.</summary>
+    private static async Task<bool> NeedsHintAsync(IServiceProvider sp, Guid userId, CancellationToken ct) =>
+        !await sp.GetRequiredService<NopdsDbContext>().NoticeSettings.AnyAsync(s => s.UserId == userId && s.Telegram, ct);
 
     private async Task SendBookAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, string format, CancellationToken ct)
     {
@@ -489,25 +597,59 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
 
         if (caller.User is { } user)
         {
-            await MarkShelfAsync(sp, user.Id, id, ct);
+            await History.TouchAsync(sp.GetRequiredService<NopdsDbContext>(), user.Id, id, ct);
         }
     }
 
-    private static async Task MarkShelfAsync(IServiceProvider sp, Guid userId, long bookId, CancellationToken ct)
+    /// <summary>Mails the book to the user's e-reader. The mail server may be slow, so the outcome comes as a second message.</summary>
+    private async Task SendToEReaderAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<NopdsDbContext>();
-        var now = DateTimeOffset.UtcNow;
-        if (await db.ReadingStates.Where(r => r.UserId == userId && r.BookId == bookId).ExecuteUpdateAsync(s => s.SetProperty(r => r.LastOpenedAt, now), ct) == 0)
+        var book = caller.User is null ? null : await sp.GetRequiredService<CatalogService>().BookAsync(caller.Scope, id, ct);
+        if (book is null)
         {
-            db.ReadingStates.Add(new Domain.Entities.ReadingState { UserId = userId, BookId = bookId });
+            await bot.SendMessage(chat, L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        var (mail, done) = sp.GetRequiredService<BookMailer>().Send(caller.User!.Id, caller.User.EReaderAddress, id, book.Format, book.FileSize);
+        await bot.SendMessage(chat, MailText(caller.Lang, book.Title, mail), cancellationToken: ct);
+        if (done is not null)
+        {
+            _ = ReportAsync();
+        }
+
+        async Task ReportAsync()
+        {
             try
             {
-                await db.SaveChangesAsync(ct);
+                await bot.SendMessage(chat, MailText(caller.Lang, book.Title, await done.WaitAsync(ct)), cancellationToken: ct);
             }
-            catch (DbUpdateException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                log.LogWarning(ex, "Telegram message about a sent book failed");
+            }
+            catch (OperationCanceledException)
+            {
+                // The bot stops.
             }
         }
+    }
+
+    private static string MailText(string lang, string title, BookMail mail)
+    {
+        title = Trim(title, 80);
+        return mail switch
+        {
+            { State: BookMailState.Sent } => L.Format(lang, "tg.sent", title, mail.Address),
+            { State: BookMailState.Queued or BookMailState.Sending } => L.Format(lang, "tg.sendQueued", title, mail.Address),
+            { Failure: MailFailure.NoAddress } => L.Get(lang, "tg.sendNoAddress"),
+            { Failure: MailFailure.TooLarge } => L.Format(lang, "tg.sendTooLarge", title, Megabytes(mail.Size), Megabytes(mail.Limit)),
+            { Failure: MailFailure.TooMany or MailFailure.Busy } => L.Get(lang, "tg.sendTooMany"),
+            { Failure: MailFailure.Off or MailFailure.Unsupported or MailFailure.Missing or MailFailure.Conversion } => L.Get(lang, "tg.sendUnavailable"),
+            _ => L.Format(lang, "tg.sendFailed", title),
+        };
+
+        static string Megabytes(long? bytes) => ((bytes ?? 0) / 1024.0 / 1024).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static (string Command, string Args) SplitCommand(string text)
@@ -529,5 +671,6 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         return id;
     }
 
-    private static string Trim(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+    /// <summary>Never cuts a character of two code units in half.</summary>
+    internal static string Trim(string s, int max) => s.Length <= max ? s : s[..(char.IsHighSurrogate(s[max - 2]) ? max - 2 : max - 1)] + "…";
 }

@@ -4,13 +4,33 @@ import { useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { useConfig, useRecentBooks, useStats } from '../api/hooks'
 import { api } from '../api/client'
-import type { BookSummary, Page, ShelfItem } from '../api/types'
+import type { BookSummary } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { BookGrid } from '../components/BookCard'
 import { Cover } from '../components/Cover'
-import { ErrorBox, Loading } from '../components/ui'
+import { CountBadge, ErrorBox, Loading } from '../components/ui'
 import { useLibrary } from '../hooks/useLibrary'
+import { useLatestNews, useUnseen } from '../hooks/useFollows'
+import { useReadingNow } from '../hooks/useShelves'
 import { displayName } from '../lib/format'
+
+/** New books of what the user follows, while there are some the user has not seen. */
+function HomeNews() {
+  const { t } = useTranslation()
+  const unseen = useUnseen().data?.count ?? 0
+  const news = useLatestNews(unseen > 0)
+  const books = news.data?.items.slice(0, unseen) ?? []
+  if (unseen === 0 || books.length === 0) return null
+  return (
+    <section>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="text-xl font-semibold">{t('follows.home')} <CountBadge count={unseen} /></h2>
+        <Link to="/following" className="link text-sm">{t('common.all')}</Link>
+      </div>
+      <BookGrid mode="grid" books={books} />
+    </section>
+  )
+}
 
 export default function Home() {
   const { t, i18n } = useTranslation()
@@ -19,11 +39,7 @@ export default function Home() {
   const config = useConfig()
   const stats = useStats()
   const recent = useRecentBooks(12)
-  const reading = useQuery({
-    queryKey: ['shelf', 'continue'],
-    queryFn: () => api<Page<ShelfItem>>('/shelf', { query: { unfinished: true } }),
-    enabled: !!user,
-  })
+  const reading = useReadingNow()
   const random = useQuery({
     queryKey: ['random', library],
     queryFn: () => api<BookSummary | undefined>('/books/random', { query: { library } }),
@@ -56,15 +72,17 @@ export default function Home() {
         </div>
       </section>
 
-      {reading.data && reading.data.items.length > 0 && (
+      {user && reading.data && reading.data.items.length > 0 && (
         <section>
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-xl font-semibold">{t('home.continue')}</h2>
-            <Link to="/shelf" className="link text-sm">{t('common.all')}</Link>
+            <Link to="/shelves/reading" className="link text-sm">{t('common.all')}</Link>
           </div>
-          <BookGrid mode="grid" books={reading.data.items.slice(0, 6).map((i) => i.book)} progress={Object.fromEntries(reading.data.items.map((i) => [i.book.id, i.progress]))} />
+          <BookGrid mode="grid" books={reading.data.items.slice(0, 6)} />
         </section>
       )}
+
+      {user && <HomeNews />}
 
       <section>
         <div className="mb-4 flex items-baseline justify-between">

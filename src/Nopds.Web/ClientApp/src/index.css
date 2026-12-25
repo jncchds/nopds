@@ -6,7 +6,9 @@
  * Layout and components follow ABook (sidebar app shell, flat cards, pills);
  * the palette is a warm "reading room": paper and ink by day, walnut and brass at night.
  */
-:root {
+/* The reader may have another theme than the app; .light is for that. */
+:root,
+.light {
   --bg: #f6f1e8;
   --surface: #fffcf6;
   --surface-2: #efe7da;
@@ -23,10 +25,29 @@
   --danger: #b42318;
   --success: #2f7a45;
   --warning: #b7791f;
+  --mark-opacity: 0.42;
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;
 }
 
+/* Only in the reader. */
+.theme-sepia {
+  --bg: #efe0c4;
+  --surface: #f7ecd6;
+  --surface-2: #e5d3b1;
+  --border: #d5c09a;
+  --text: #3f2e1b;
+  --text-muted: #6d5839;
+  --input-bg: #f9f0dd;
+  --accent: #874510;
+  --accent-hover: #a05518;
+  --accent-contrast: #fff8ea;
+  --accent-faint: #8745101f;
+  --danger: #a51f15;
+  --mark-opacity: 0.45;
+}
+
 .dark {
+  --mark-opacity: 0.34;
   --bg: #15110d;
   --surface: #211a14;
   --surface-2: #2b221a;
@@ -69,8 +90,13 @@
     -webkit-tap-highlight-color: transparent;
     color-scheme: light;
   }
-  html.dark {
+  html.dark,
+  .dark {
     color-scheme: dark;
+  }
+  .light,
+  .theme-sepia {
+    color-scheme: light;
   }
   body {
     @apply bg-bg text-fg antialiased;

@@ -14,6 +14,7 @@ public static class AuthEndpoints
 {
     public const string RefreshCookie = "nopds_rt";
     public const string RateLimitPolicy = "auth";
+    public const string RefreshLimitPolicy = "refresh";
 
     public sealed record LoginRequest(string UserName, string Password);
 
@@ -88,7 +89,7 @@ public static class AuthEndpoints
 
             SetRefreshCookie(http, result.Value.Tokens);
             return Results.Ok(new AuthResponse(result.Value.Tokens.AccessToken, result.Value.Tokens.AccessExpires, result.Value.User.ToDto()));
-        });
+        }).RequireRateLimiting(RefreshLimitPolicy);
 
         auth.MapPost("/logout", async (TokenService tokens, HttpContext http, CancellationToken ct) =>
         {

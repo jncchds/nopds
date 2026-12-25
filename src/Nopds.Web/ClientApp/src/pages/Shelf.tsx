@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
@@ -5,6 +6,7 @@ import type { Page, ShelfItem } from '../api/types'
 import { BookGrid, ViewToggle } from '../components/BookCard'
 import { Empty, ErrorBox, Loading, LoadMore, PageTitle } from '../components/ui'
 
+/** The history: books the user opened or downloaded, last opened first. */
 export default function Shelf() {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -16,13 +18,18 @@ export default function Shelf() {
   })
   const clear = useMutation({
     mutationFn: () => api('/shelf', { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['shelf'] }),
+    onSuccess: () => {
+      // The status "reading" goes with the positions.
+      for (const key of ['shelf', 'shelves', 'books', 'book']) void qc.invalidateQueries({ queryKey: [key] })
+    },
   })
   const items = q.data?.pages.flatMap((p) => p.items) ?? []
 
   return (
     <>
+      <div className="mb-1 text-sm muted"><Link to="/shelves" className="link">{t('nav.shelf')}</Link> /</div>
       <PageTitle
+        subtitle={t('shelf.hint')}
         actions={
           items.length > 0 && (
             <>
@@ -34,7 +41,7 @@ export default function Shelf() {
           )
         }
       >
-        {t('nav.shelf')}
+        {t('shelf.title')}
       </PageTitle>
       {q.isLoading ? (
         <Loading />
@@ -44,7 +51,7 @@ export default function Shelf() {
         <Empty>{t('shelf.empty')}</Empty>
       ) : (
         <>
-          <BookGrid books={items.map((i) => i.book)} progress={Object.fromEntries(items.map((i) => [i.book.id, i.progress]))} />
+          <BookGrid books={items.map((i) => i.book)} />
           <LoadMore onVisible={() => q.fetchNextPage()} loading={q.isFetchingNextPage} hasMore={!!q.hasNextPage} />
         </>
       )}

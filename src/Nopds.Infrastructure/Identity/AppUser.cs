@@ -32,6 +32,9 @@ public class AppUser : IdentityUser<Guid>
     /// <summary>SHA-256 of the KOReader sync key (KOReader sends md5(password)).</summary>
     public string? KosyncKeyHash { get; set; }
 
+    /// <summary>Mail address of the user's Kindle or other e-reader; books are sent there and nowhere else.</summary>
+    public string? EReaderAddress { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public bool TelegramLinked => TelegramUserId is not null || TelegramUsername is not null;

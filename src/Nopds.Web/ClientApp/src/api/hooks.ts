@@ -7,12 +7,16 @@ import type {
   BookSort,
   BookSummary,
   CatalogListing,
+  EditForm,
+  FilterValues,
   GenreInfo,
+  GenreListSection,
   GenreSectionInfo,
   LangCode,
   LibraryInfo,
   NamedCount,
   Page,
+  ReadingStatus,
   SiteConfig,
   Stats,
   TextMatch,
@@ -46,6 +50,14 @@ export interface BookFilter {
   sort?: BookSort
   dupes?: boolean
   shelf?: boolean
+  status?: ReadingStatus
+  onShelf?: number
+  /** New books of what the user follows. */
+  news?: boolean
+  /** Instead of the library chosen in the sidebar; undefined for all of them. */
+  library?: number
+  /** Ask for the number of books found; comes with the first page. */
+  total?: boolean
 }
 
 export function useBooks(filter: BookFilter, enabled = true, pageSize = 48) {
@@ -54,12 +66,18 @@ export function useBooks(filter: BookFilter, enabled = true, pageSize = 48) {
   return useInfiniteQuery({
     queryKey: ['books', library, filter, pageSize, i18n.language],
     queryFn: ({ pageParam }) =>
-      api<Page<BookSummary>>('/books', { query: { library, ...filter, page: pageParam, pageSize } }),
+      api<Page<BookSummary>>('/books', { query: { library, ...filter, total: (filter.total && pageParam === 1) || undefined, page: pageParam, pageSize } }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasNext ? last.pageNumber + 1 : undefined),
     enabled,
     placeholderData: keepPreviousData,
   })
+}
+
+/** Values for the language and format filters. The key starts with "books" so finished scans refresh it. */
+export function useFilterValues() {
+  const { library } = useLibrary()
+  return useQuery({ queryKey: ['books', 'filters', library], queryFn: () => api<FilterValues>('/books/filters', { query: { library } }) })
 }
 
 export function useRecentBooks(pageSize = 12) {
@@ -73,6 +91,23 @@ export function useRecentBooks(pageSize = 12) {
 export function useBook(id: number) {
   const { i18n } = useTranslation()
   return useQuery({ queryKey: ['book', id, i18n.language], queryFn: () => api<BookDetails>(`/books/${id}`) })
+}
+
+/** The edit form of a book: always loaded anew, and never replaced behind the user's back while it is open. */
+export function useEditForm(id: number) {
+  const { i18n } = useTranslation()
+  return useQuery({
+    queryKey: ['bookEdit', id, i18n.language],
+    queryFn: () => api<EditForm>(`/books/${id}/edit`),
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+/** Every genre there is, by section, in the user's language. */
+export function useGenreList() {
+  const { i18n } = useTranslation()
+  return useQuery({ queryKey: ['genreList', i18n.language], queryFn: () => api<GenreListSection[]>('/genre-list'), staleTime: Infinity })
 }
 
 export function useEditions(id: number, enabled: boolean) {
@@ -103,11 +138,11 @@ export function useSeriesName(id: number) {
   return useQuery({ queryKey: ['seriesName', id], queryFn: () => api<AuthorRef>(`/series/${id}`) })
 }
 
-export function useAlphabet(kind: 'books' | 'authors' | 'series', lang: LangCode, prefix: string) {
+export function useAlphabet(kind: 'books' | 'authors' | 'series', lang: LangCode, prefix: string, filter: { language?: string; format?: string } = {}) {
   const { library } = useLibrary()
   return useQuery({
-    queryKey: ['alphabet', kind, library, lang, prefix],
-    queryFn: () => api<AlphabetGroup[]>(`/alphabet/${kind}`, { query: { library, lang, prefix } }),
+    queryKey: ['alphabet', kind, library, lang, prefix, filter],
+    queryFn: () => api<AlphabetGroup[]>(`/alphabet/${kind}`, { query: { library, lang, prefix, ...filter } }),
     placeholderData: keepPreviousData,
   })
 }

@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- Mockup of mail settings and Send to e-reader (T7). Tokens are copied from ClientApp/src/index.css. ?view=admin|google|settings|book|states, &dark for the dark theme. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mail: mockup</title>
+<style>
+:root{--bg:#f6f1e8;--surface:#fffcf6;--border:#e2d6c3;--text:#2b2118;--muted:#76675a;--input:#fbf8f2;--accent:#8f4f17;--accent-contrast:#fffaf2;--faint:#8f4f171a;--leaf:#3f6b4f;--leaf-faint:#3f6b4f1a;--danger:#b42318;--success:#2f7a45;color-scheme:light}
+.dark{--bg:#15110d;--surface:#211a14;--border:#3b3026;--text:#ece2d2;--muted:#a6978a;--input:#15110d;--accent:#d19a4f;--accent-contrast:#1a130c;--faint:#d19a4f24;--leaf:#86b59a;--leaf-faint:#86b59a1f;--danger:#f07167;--success:#6fcf8a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 'Inter Variable',Inter,system-ui,sans-serif}
+.shell{display:flex;min-height:100vh}
+aside{width:240px;flex:none;background:var(--surface);border-right:1px solid var(--border);padding:8px 4px}
+aside div{padding:6px 8px;border-radius:6px;white-space:nowrap;overflow:hidden}
+aside .on{background:var(--faint);color:var(--accent)}
+aside i{display:inline-block;width:22px;margin-right:8px;text-align:center;font-style:normal}
+main{flex:1;min-width:0;padding:24px 32px}
+.wrap{max-width:1152px;margin:auto}.narrow{max-width:768px}
+h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1rem;margin:0;font-weight:600}
+.muted{color:var(--muted)}.small{font-size:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:24px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;border:1px solid transparent;background:none;color:var(--muted);white-space:nowrap}
+.primary{background:var(--accent);color:var(--accent-contrast)}.secondary{border-color:var(--border);font-weight:500}.ghost{font-weight:500}.off{opacity:.5}
+.split{display:inline-flex}.split>:first-child{border-radius:6px 0 0 6px}.split>:last-child{border-radius:0 6px 6px 0;margin-left:-1px;padding:6px 7px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
+.f span{display:block;font-weight:500;color:var(--muted);margin-bottom:4px}
+.in{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--input);color:var(--text);padding:6px 10px;min-height:34px;display:flex;align-items:center;justify-content:space-between}
+.in.ph{color:var(--muted)}
+.f small{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.tog{display:flex;gap:12px;align-items:flex-start;padding:4px 0}
+.box{width:16px;height:16px;margin-top:2px;border-radius:3px;background:var(--accent);color:var(--accent-contrast);display:grid;place-items:center;font-size:11px;flex:none}
+.pill{font-size:12px;border-radius:4px;padding:2px 8px;background:var(--leaf-faint);color:var(--leaf)}
+.row{display:flex;gap:8px;align-items:flex-end}.row .f{flex:1;min-width:0}
+.test{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
+.line{display:flex;gap:8px;align-items:flex-start;margin-top:10px}.line svg{margin-top:2px}
+.ok{color:var(--success)}.bad{color:var(--danger)}
+.seg{display:flex;margin-top:10px}.seg .btn{padding-left:8px;padding-right:8px;font-size:13.5px}.grid>.f{min-width:0}.seg .btn{border-color:var(--border);font-weight:500}.seg .btn:first-child{border-radius:6px 0 0 6px}.seg .btn:last-child{border-radius:0 6px 6px 0;margin-left:-1px}.seg .sel{border-color:var(--accent);color:var(--accent);background:var(--faint);font-weight:600}
+ol{margin:6px 0 0;padding-left:20px}ol li{margin:4px 0}
+.note{border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-top:14px;background:var(--input)}
+.note code{font:600 13px ui-monospace,monospace;color:var(--text)}
+.link{color:var(--accent)}
+.hero{display:flex;gap:24px}.c{width:208px;aspect-ratio:2/3;border-radius:6px;background:#355c7d;color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;text-align:center;padding:14px;flex:none;align-self:flex-start}
+.hero h1{font-size:1.85rem;line-height:1.2}.acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:18px 0 0}dt{color:var(--muted)}dd{margin:0}
+.state{padding:16px 20px;margin-bottom:14px}.state .t{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+@media(max-width:768px){
+ aside{width:48px}aside div{padding:6px 9px}aside b,aside span{display:none}
+ main{padding:24px 16px}.grid{grid-template-columns:1fr}
+ .hero{flex-direction:column}.c{width:160px;align-self:center}
+}
+</style>
+</head>
+<body>
+<svg style="display:none">
+ <symbol id="send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+ <symbol id="warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+ <symbol id="spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></symbol>
+ <symbol id="read" viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 15V3M7 10l5 5 5-5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+ <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="mark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+</svg>
+<div class="shell">
+<aside>
+ <div><i>📖</i><b>Home library</b></div>
+ <div><i>⌂</i><span>Home</span></div><div><i>▤</i><span>Books</span></div><div><i>☺</i><span>Authors</span></div><div><i>≡</i><span>Series</span></div><div><i>▥</i><span>My shelves</span></div>
+ <div data-on="settings"><i>⚙</i><span>Settings</span></div><div data-on="admin"><i>✦</i><span>Administration</span></div>
+</aside>
+<main>
+
+<div class="wrap narrow" data-view="admin" hidden>
+ <h1>Administration</h1><p class="muted" style="margin:0 0 20px">Settings</p>
+ <section class="card">
+  <div class="head"><h2>Mail</h2><span class="pill">Ready to send</span></div>
+  <p class="muted" style="margin:0 0 10px">With a mail server set up, users can send books to their Kindle or another e-reader. Without one, nothing about it is shown to them.</p>
+  <div class="tog"><span class="box">✓</span><b style="font-weight:500">Send mail</b></div>
+  <div class="seg"><span class="btn sel">Mail server (SMTP)</span><span class="btn ">Google account</span></div>
+  <div class="grid">
+   <div class="f"><span>Server</span><div class="in">smtp.example.org</div></div>
+   <div class="grid" style="margin:0">
+    <div class="f"><span>Security</span><div class="in">STARTTLS <svg><use href="#chev"/></svg></div></div>
+    <div class="f"><span>Port</span><div class="in">587</div></div>
+   </div>
+   <div class="f"><span>User name</span><div class="in">library@example.org</div><small>Leave empty when the server needs no sign-in.</small></div>
+   <div class="f"><span>Password</span><div class="in ph">A password is stored</div><small>Leave empty to keep it. <span class="link" style="display:inline;margin:0">Remove password</span></small></div>
+   <div class="f"><span>Sender address</span><div class="in">library@example.org</div><small>Users approve this address at Amazon.</small></div>
+   <div class="f"><span>Sender name</span><div class="in">Home library</div></div>
+   <div class="f"><span>Largest attachment (MB)</span><div class="in">25</div><small>Amazon takes mails of up to 50 MB. Many providers send less: Gmail about 18 MB of book.</small></div>
+  </div>
+  <button class="btn primary">Save mail settings</button>
+  <div class="test">
+   <div class="row"><div class="f"><span>Send a test mail to</span><div class="in">admin@example.org</div></div><button class="btn secondary"><svg><use href="#send"/></svg> Send test</button></div>
+   <small class="muted small">Uses what is entered above, saved or not.</small>
+   <div class="line ok"><svg><use href="#check"/></svg><span>The mail server accepted the test mail.</span></div>
+   <div class="line bad"><svg><use href="#warn"/></svg><span>The server refused the user name or password.<br><span class="muted small">535 5.7.8 Username and Password not accepted</span></span></div>
+  </div>
+ </section>
+ <p class="muted small">Both test results are shown together only in this mockup. The other settings and their own Save button stay as they are, above this section.</p>
+</div>
+
+<div class="wrap narrow" data-view="google" hidden>
+ <h1>Administration</h1><p class="muted" style="margin:0 0 20px">Settings</p>
+ <section class="card">
+  <div class="head"><h2>Mail</h2><span class="pill">Ready to send</span></div>
+  <p class="muted" style="margin:0 0 10px">With mail set up, users can send books to their Kindle or another e-reader. Without it, nothing about it is shown to them.</p>
+  <div class="tog"><span class="box">✓</span><b style="font-weight:500">Send mail</b></div>
+  <div class="seg"><span class="btn ">Mail server (SMTP)</span><span class="btn sel">Google account</span></div>
+  <div class="note">
+   <b>Once, at Google</b>
+   <ol class="muted"><li>In the <span class="link">Google Cloud console</span> make a project and turn on the Gmail API.</li><li>Set up the consent screen and publish it. While it is in “Testing”, Google ends the connection after 7 days.</li><li>Make an OAuth client of the type “Web application” with this redirect address:</li></ol>
+   <div class="row" style="align-items:center;margin-top:8px"><code style="overflow-wrap:anywhere;min-width:0;flex:1 1 200px">https://books.example.org/api/v1/admin/mail/google/callback</code><button class="btn ghost">Copy</button></div>
+  </div>
+  <div class="grid">
+   <div class="f"><span>Address of this library</span><div class="in">https://books.example.org</div><small>Google accepts only https with a domain name, or http://localhost.</small></div>
+   <div class="f"><span>Client ID</span><div class="in" style="overflow:hidden;text-overflow:ellipsis;min-width:0">123456-abc.apps.googleusercontent.com</div></div>
+   <div class="f"><span>Client secret</span><div class="in ph">A secret is stored</div><small>Leave empty to keep it.</small></div>
+   <div class="f"><span>Sender name</span><div class="in">Home library</div></div>
+   <div class="f"><span>Largest attachment (MB)</span><div class="in">25</div><small>Amazon takes mails of up to 50 MB. A personal Gmail account sends about 18 MB of book.</small></div>
+  </div>
+  <div class="note" style="margin:0 0 16px">
+   <div class="line ok" style="margin:0"><svg><use href="#check"/></svg><span>Connected as <b>library@gmail.com</b><br><span class="muted small">Users approve this address at Amazon. The library may only send mail with it, not read any.</span></span></div>
+   <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn secondary">Connect another account</button><button class="btn ghost">Disconnect</button></div>
+  </div>
+  <button class="btn primary">Save mail settings</button>
+  <div class="test">
+   <div class="row"><div class="f"><span>Send a test mail to</span><div class="in">admin@example.org</div></div><button class="btn secondary"><svg><use href="#send"/></svg> Send test</button></div>
+  </div>
+ </section>
+ <section class="card"><p class="muted small" style="margin:0 0 10px;font-weight:700">The connection box in its other states</p>
+  <div class="note" style="margin-top:0"><button class="btn primary">Connect Google account</button><p class="muted small" style="margin:8px 0 0">Saves the settings and opens Google's sign-in page.</p></div>
+  <div class="note"><div class="line bad" style="margin:0"><svg><use href="#warn"/></svg><span>Google ended the connection of library@gmail.com, so nobody can send books. Connect it again.</span></div><button class="btn primary" style="margin-top:10px">Connect again</button></div>
+ </section>
+</div>
+
+<div class="wrap narrow" data-view="settings" hidden>
+ <h1>Settings</h1><p class="muted" style="margin:0 0 20px">anna</p>
+ <section class="card">
+  <h2 style="font-size:1.1rem">Send to Kindle or another e-reader</h2>
+  <p class="muted" style="margin:4px 0 16px">Books you send from their page or from the Telegram bot go to this address, and only there.</p>
+  <div class="row"><div class="f"><span>E-reader's mail address</span><div class="in">anna_k7@kindle.com</div></div><button class="btn primary">Save</button></div>
+  <div class="note">
+   <b>Kindle: allow this library to send</b>
+   <p style="margin:6px 0 8px">Amazon drops mail from senders you haven't approved. Add this address once:</p>
+   <div class="row" style="align-items:center"><code>library@example.org</code><button class="btn ghost">Copy</button></div>
+   <p class="muted" style="margin:8px 0 0">At Amazon: Manage Your Content and Devices → Preferences → Personal Document Settings → Approved Personal Document Email List. Your Kindle's own address is on the same page.</p>
+  </div>
+ </section>
+</div>
+
+<div class="wrap" data-view="book" hidden>
+ <div class="hero">
+  <div class="c">Тіні забутих предків</div>
+  <div style="flex:1;min-width:0">
+   <h1>Тіні забутих предків</h1>
+   <p style="font-size:1.1rem;margin:6px 0 0"><span class="link">Михайло Коцюбинський</span></p>
+   <div class="acts">
+    <button class="btn primary"><svg><use href="#read"/></svg> Read</button>
+    <span class="split"><button class="btn secondary"><svg><use href="#down"/></svg> FB2</button><button class="btn secondary"><svg><use href="#chev"/></svg></button></span>
+    <button class="btn secondary"><svg><use href="#send"/></svg> Send to e-reader</button>
+    <button class="btn secondary"><svg><use href="#mark"/></svg> Want to read</button>
+   </div>
+   <div class="line ok"><svg><use href="#check"/></svg><span>Sent to anna_k7@kindle.com as EPUB, 14:32.<br><span class="muted small">It can take a few minutes to arrive. Not there? <span class="link">Check that the sender is approved</span>.</span></span></div>
+   <dl><dt>Format</dt><dd>FB2</dd><dt>Size</dt><dd>412 KB</dd><dt>Language</dt><dd>uk</dd><dt>Added</dt><dd>Dec 12, 2026</dd></dl>
+  </div>
+ </div>
+</div>
+
+<div class="wrap narrow" data-view="states" hidden>
+ <h1>The send button, state by state</h1><p class="muted" style="margin:0 0 16px">Shown under the buttons of the book page</p>
+ <div class="card state"><div class="t">No address yet</div><button class="btn secondary"><svg><use href="#send"/></svg> Send to e-reader</button><div class="line"><svg class="muted"><use href="#warn"/></svg><span>First tell the library where to send: <span class="link">add your e-reader's address</span>.</span></div></div>
+ <div class="card state"><div class="t">Under way</div><button class="btn secondary off"><svg><use href="#spin"/></svg> Send to e-reader</button><div class="line muted"><span>Sending to anna_k7@kindle.com… You can leave this page.</span></div></div>
+ <div class="card state"><div class="t">Sent</div><button class="btn secondary"><svg><use href="#send"/></svg> Send again</button><div class="line ok"><svg><use href="#check"/></svg><span>Sent to anna_k7@kindle.com as EPUB, 14:32.<br><span class="muted small">It can take a few minutes to arrive. Not there? <span class="link">Check that the sender is approved</span>.</span></span></div></div>
+ <div class="card state"><div class="t">Failed</div><button class="btn secondary"><svg><use href="#send"/></svg> Try again</button><div class="line bad"><svg><use href="#warn"/></svg><span>Not sent: the mail server did not answer in time.</span></div></div>
+ <div class="card state"><div class="t">Too large</div><button class="btn secondary off"><svg><use href="#send"/></svg> Send to e-reader</button><div class="line"><svg class="muted"><use href="#warn"/></svg><span>Too large to send: this book is 62.4 MB, the limit is 25 MB.</span></div></div>
+</div>
+
+</main>
+</div>
+<script>
+const p=new URLSearchParams(location.search),v=p.get('view')||'admin'
+if(p.has('dark'))document.documentElement.classList.add('dark')
+document.querySelectorAll('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v)
+document.querySelector(`[data-on="${v}"]`)?.classList.add('on')
+</script>
+</body>
+</html>
