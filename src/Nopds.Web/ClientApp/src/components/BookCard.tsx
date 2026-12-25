@@ -117,7 +117,7 @@ export function BookRow({ book, selection }: { book: BookSummary; selection?: Se
         )}
       </div>
       <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-col sm:flex-nowrap sm:items-end">
-        <span className="mr-auto text-xs whitespace-nowrap muted">
+        <span className="mr-auto text-xs sm:mr-0 whitespace-nowrap muted">
           {formatSize(book.fileSize)}
           {book.editions > 1 && ` · ${t('book.editions', { count: book.editions })}`}
         </span>

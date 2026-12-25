@@ -23,6 +23,12 @@
 - feat: corrections survive rescans, changed files and books that disappear and return, and are used by search, duplicates, OPDS, the Telegram bot and converted downloads; book files and original downloads stay as they are
 - note: corrections are kept in the database and uploaded covers in `custom-covers` in the data folder; include both in backups
 - fix: OPDS and the web API no longer tell the names of authors, series and genres that only have books the caller may not see
+- feat: read status for every book — want to read, reading, finished — set on its page or card; reading on the web or in KOReader moves it by itself, and an old position synced late does not undo a status you chose
+- feat: private shelves with your own names and order; make one while adding a book, remove many books at once; "My bookshelf" is now "History" on the new **My shelves** page, at its old address
+- feat: OPDS 1.2 and 2.0 feeds for each status and shelf, for signed-in readers and personal feed links; the old bookshelf feed stays
+- feat: a "want to read" button on book cards in the Telegram bot
+- feat: "continue reading" lists the books with the status "reading"
+- note: existing reading positions become statuses on the first start after this update; books only opened or downloaded get none
 
 ## v0.1.5 — 2026-10-16
 
