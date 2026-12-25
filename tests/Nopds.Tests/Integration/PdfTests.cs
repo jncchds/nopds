@@ -117,7 +117,8 @@ public class PdfTests(AppFixture app) : IClassFixture<AppFixture>
         var feed = await opds.GetStringAsync($"/opds/search/books/m/{Uri.EscapeDataString("Feed Title")}/");
         Assert.Contains("Writer Ada", feed);
         Assert.Contains("application/pdf", feed);
-        Assert.Contains($"/cover/{plain.Id}", feed);
+        // The two are copies of one book, so the feed has one of them: whichever the scan added first.
+        Assert.Single(books, b => feed.Contains($"/cover/{b.Id}"));
     }
 
     [Fact]

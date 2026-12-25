@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { ChevronDown, Download } from 'lucide-react'
@@ -46,7 +46,27 @@ export function DownloadButton({ book, targets, compact }: { book: BookSummary; 
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
-  useDismiss(ref, open, useCallback(() => setOpen(false), []))
+  const more = useRef<HTMLButtonElement>(null)
+
+  useDismiss(ref, open, useCallback((byKey: boolean) => {
+    setOpen(false)
+    if (byKey) more.current?.focus()
+  }, []))
+
+  const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]
+  useEffect(() => {
+    if (open) items()[0]?.focus({ preventScroll: true })
+  }, [open])
+
+  const onMenuKey = (e: KeyboardEvent) => {
+    if (e.key === 'Tab') return setOpen(false)
+    const all = items()
+    const at = all.indexOf(document.activeElement as HTMLElement)
+    const next = { ArrowDown: (at + 1) % all.length, ArrowUp: (at - 1 + all.length) % all.length, Home: 0, End: all.length - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    all[next].focus()
+  }
 
   const hint = (o: Option) => (o.kind === 'converted' ? t('download.converted') : o.kind === 'zip' ? t('download.zipped') : t('download.original'))
   const size = compact ? 'px-2.5' : ''
@@ -63,6 +83,7 @@ export function DownloadButton({ book, targets, compact }: { book: BookSummary; 
       </a>
       {options.length > 1 && (
         <button
+          ref={more}
           type="button"
           className={clsx('btn-secondary -ml-px rounded-l-none px-1.5', open && 'border-accent text-fg')}
           onClick={() => setOpen((v) => !v)}
@@ -75,11 +96,12 @@ export function DownloadButton({ book, targets, compact }: { book: BookSummary; 
         </button>
       )}
       {open && (
-        <div role="menu" className="card absolute top-full right-0 z-30 mt-1 min-w-44 py-1 shadow-lg">
+        <div role="menu" onKeyDown={onMenuKey} className="card absolute top-full right-0 z-30 mt-1 min-w-44 py-1 shadow-lg">
           {options.map((o) => (
             <a
               key={o.key}
               role="menuitem"
+              tabIndex={-1}
               href={o.href}
               download
               onClick={() => setOpen(false)}

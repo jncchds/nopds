@@ -85,6 +85,13 @@ public sealed class LibraryScanner(
         var run = new Run(library, progress, subPath);
         await LoadExistingAsync(run, ct);
 
+        // An empty folder is a drive that is not there far more often than a library without books, and removing
+        // the books would take the users' shelves, positions and notes with them.
+        if (!library.DeleteLogical && run.ByCatalog.Count + run.Files.Count > 0 && !Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            throw new IOException($"Library root '{root}' is empty; is its drive mounted? Its books were left as they are.");
+        }
+
         var writer = new ScanWriter(dbFactory, genres, libraryId);
         await writer.LoadAsync(ct);
 

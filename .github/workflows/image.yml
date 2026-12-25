@@ -1,0 +1,150 @@
+name: Image check
+
+# Builds the image like docker.yml, but only checks it: no sign-in to a registry, no secrets, nothing is published.
+# Each platform runs on its own kind of machine: an update from 0.1.5, PDFs and covers, conversion, the web app,
+# and backup and restore with the commands of the README.
+on:
+  push:
+    branches: ["task/**", improvements]
+    paths: &paths
+      - .github/workflows/image.yml
+      - docker/**
+      - docker-compose.yml
+      - .dockerignore
+      - Directory.*.props
+      - "**/*.csproj"
+      - src/Nopds.Web/Program.cs
+      - src/Nopds.Web/Infrastructure/SecurityHeaders.cs
+      - src/Nopds.Web/ClientApp/package*.json
+      - src/Nopds.Web/ClientApp/vite.config.ts
+      - src/Nopds.Formats/Pdf/**
+      - src/Nopds.Formats/Covers/**
+      - src/Nopds.Infrastructure/Data/Migrations/**
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # As in docker.yml: only the runtime stage of arm64 runs emulated.
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build for both platforms
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" -f docker/Dockerfile -t nopds:new -o "type=docker,dest=nopds-$arch.tar" .
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: nopds-*.tar
+          retention-days: 1
+          compression-level: 0
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker/check/compose.yml
+      NOPDS_BOOKS: ./check-books
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+
+      - name: Generate books
+        run: |
+          docker load -i nopds-${{ matrix.arch }}.tar
+          test "$(docker image inspect nopds:new --format '{{.Architecture}}')" = ${{ matrix.arch }}
+          node docker/check/check.mjs books check-books
+          mkdir -p uploads && sudo chown 1654 uploads
+
+      - name: Start 0.1.5 and use it
+        run: |
+          docker pull -q jncchds/nopds:0.1.5
+          docker tag jncchds/nopds:0.1.5 nopds:latest
+          docker compose up -d --no-build --wait
+          node docker/check/check.mjs seed
+
+      - name: Update
+        run: |
+          docker tag nopds:new nopds:latest
+          docker compose up -d --no-build --wait
+          node docker/check/check.mjs upgraded
+
+      - name: PDF, covers, conversion, web app
+        run: node docker/check/check.mjs features
+
+      # README, "Backup and restore"
+      - name: Back up
+        run: |
+          docker compose stop nopds
+          docker compose exec -T postgres pg_dump -U nopds -Fc nopds > nopds.dump
+          docker compose run --rm -T --no-deps --entrypoint tar nopds -C /data --exclude=./cache --exclude=./logs -czf - . > nopds-data.tgz
+          tar -tzf nopds-data.tgz
+          cp check-state.json check-state.backup.json
+
+      - name: Restore into empty volumes
+        run: |
+          docker compose down -v
+          docker compose up -d --wait postgres
+          docker compose exec -T postgres dropdb -U nopds --force nopds
+          docker compose exec -T postgres createdb -U nopds nopds
+          docker compose exec -T postgres pg_restore -U nopds -d nopds < nopds.dump
+          docker compose run --rm -T --no-deps --entrypoint tar nopds -C /data -xzf - < nopds-data.tgz
+          docker compose up -d --no-build --wait
+          node docker/check/check.mjs restored
+
+      - name: Restore over a running installation
+        run: |
+          # The database goes back in time, so only the session from then is known.
+          cp check-state.backup.json check-state.json
+          docker compose stop nopds
+          docker compose up -d --wait postgres
+          docker compose exec -T postgres dropdb -U nopds --if-exists --force nopds
+          docker compose exec -T postgres createdb -U nopds nopds
+          docker compose exec -T postgres pg_restore -U nopds -d nopds < nopds.dump
+          docker compose run --rm -T --no-deps --entrypoint tar nopds -C /data -xzf - < nopds-data.tgz
+          docker compose up -d --no-build --wait
+          node docker/check/check.mjs restored
+
+      - name: Lose the keys
+        run: |
+          docker compose exec -T nopds rm -r /data/keys /data/jwt.key
+          docker compose restart nopds
+          docker compose up -d --no-build --wait
+          node docker/check/check.mjs lostkeys
+
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color | tail -200
