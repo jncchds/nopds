@@ -160,6 +160,7 @@ app.UseForwardedHeaders();
 app.UseResponseCompression();
 app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>
     ex is not null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error : Serilog.Events.LogEventLevel.Debug);
+app.UseSecurityHeaders();
 app.UseDefaultFiles();
 app.MapStaticAssets();
 app.UseRateLimiter();
@@ -186,6 +187,7 @@ api.MapAuthEndpoints();
 api.MapBrowseEndpoints();
 api.MapReadingEndpoints();
 api.MapShelfEndpoints();
+api.MapMarkEndpoints();
 api.MapUploadEndpoints(nopds.UploadMaxMegabytes);
 api.MapBookEditEndpoints();
 api.MapAdminEndpoints();
