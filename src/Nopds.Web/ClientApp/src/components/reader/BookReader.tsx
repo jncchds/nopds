@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import literataCss from '@fontsource-variable/literata/index.css?inline'
-import interCss from '@fontsource-variable/inter/index.css?inline'
 import { apiBlob, ApiError } from '../../api/client'
 import type { BookMark, BookSummary, MarkColor, NewMark } from '../../api/types'
 import { useBookSearch } from '../../hooks/useBookSearch'
@@ -14,6 +12,7 @@ import {
   chapterOf, describe, inBook, keepCentered, pageStart, placeMarks, progressAt, rangeIn, screenRect, showPosition, startsOn, tidy,
   type FoliateView, type Placed, type Relocation,
 } from '../../lib/foliateBook'
+import { bookFont } from '../../lib/bookFonts'
 import { displayName, formatDate, readerSource } from '../../lib/format'
 import { toKoreaderPosition } from '../../lib/koreaderPosition'
 import { cut, MAX_QUOTE } from '../../lib/markAnchor'
@@ -28,9 +27,6 @@ import { MarksPanel } from './MarksPanel'
 import { NoteEditor } from './NoteEditor'
 import { ReaderFrame, type TocItem } from './ReaderFrame'
 import { NearText, SelectionMenu } from './SelectionMenu'
-
-/** The app's fonts for the book's own document, whose address is no base for relative links. */
-const FONT_FACES = (literataCss + interCss).replace(/url\((['"]?)\//g, (_, quote: string) => `url(${quote}${location.origin}/`)
 
 const FOUND = 'found'
 const FOUND_COLOR: Record<ShownTheme, string> = { light: '#8f4f17', sepia: '#874510', dark: '#d19a4f' }
@@ -79,13 +75,14 @@ export function BookReader({ book, conversions }: { book: BookSummary; conversio
   // ------------------------------------------------------------------ appearance
 
   const look = useRef({ settings, theme })
+  const fonts = useRef('')
   const applyLook = useCallback((previous?: { settings: ReaderSettings; theme: ShownTheme }) => {
     const v = view.current
     if (!v?.renderer) return
     const { settings: now, theme: shown } = look.current
     scrolling.current = false
     if (now.align !== 'book') for (const { doc } of v.renderer.getContents()) if (doc) keepCentered(doc)
-    v.renderer.setStyles?.(bookStyles(now, shown, FONT_FACES))
+    v.renderer.setStyles?.(bookStyles(now, shown, fonts.current))
     if (v.isFixedLayout) return
     // Each of these lays the page out again, which takes long in a big chapter.
     const before = previous && bookLayout(previous.settings)
@@ -96,6 +93,19 @@ export function BookReader({ book, conversions }: { book: BookSummary; conversio
     look.current = { settings, theme }
     if (previous.settings !== settings || previous.theme !== theme) applyLook(previous)
   }, [settings, theme, applyLook])
+
+  const { font } = settings
+  useEffect(() => {
+    if (font === 'book') return
+    let changed = false
+    // Without the files the book is shown in a similar font of the system.
+    bookFont(font).catch(() => '').then((css) => {
+      if (changed || css === fonts.current) return
+      fonts.current = css
+      applyLook(look.current)
+    })
+    return () => { changed = true }
+  }, [font, applyLook])
 
   // ------------------------------------------------------------------ marks and matches on the page
 
