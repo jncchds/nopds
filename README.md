@@ -26,6 +26,9 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 
 **Reading & downloads**
 - In-browser reader for EPUB, FB2, MOBI/AZW3 and CBZ (foliate-js) and for PDF (pdf.js: contents, zoom, selectable text, dark pages; big files open without downloading whole), plus DOCX, ODT, RTF, TXT and HTML through on-the-fly EPUB conversion, with saved reading position
+- Reader appearance for flowing books: font, size, line spacing, margins, line width, alignment, pages or continuous scrolling, and a light, sepia or dark theme; kept on the device, fonts included offline
+- **Bookmarks** in every format and **highlights with notes** (all but PDF and CBZ), private to each user, listed with their chapter and exported as Markdown
+- Search inside a book, PDFs included, and keyboard shortcuts for all of it
 - Built-in **EPUB 3** converters for FB2, DOCX, ODT, RTF, TXT and HTML (no Java or Python tools), plus configurable external converters (e.g. `ebook-convert`, `kepubify`) that chain with them (DOCX → EPUB → AZW3), with an LRU cache
 - Metadata (title, authors, language) read from PDF, DOCX, ODT, RTF and HTML files
 - Downloads as original, zipped or converted, with real UTF-8 file names
@@ -91,6 +94,17 @@ Set a status or put a book on shelves from its page or card. Reading changes the
 Up to 100 shelves with 5000 books each. Statuses and shelves are visible only to their owner; books you lose access to
 disappear from them and return with the access. In OPDS they are under **My shelves** (`/opds/shelves/`, `/opds/v2/shelves/`)
 for signed-in readers and personal feed links. In the Telegram bot, a book's card has a button for "want to read".
+
+### Shortcuts in the web reader
+
+| Key | |
+|---|---|
+| ← → Page Up/Down Space | Turn pages |
+| `/` or Ctrl+F | Search in the book; `n` and `Shift+N` go through the matches |
+| `b` / `m` / `t` | Bookmark this page / marks / contents |
+| `a` | Appearance |
+| `h` | Go to the menu of the selected text |
+| Esc | Close what is open |
 
 ### Progress between the web reader and KOReader
 
