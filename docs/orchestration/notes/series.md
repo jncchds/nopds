@@ -28,3 +28,4 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T6 worker hit the usage limit at 14:17, respawned at 14:35. User decided: no Readest check or KOReader plugin in this series ("not for now").
 - 2026-12-25: T6 merged (618eac8); the user approved the mockup ("Yes, build it"). HTML pages now carry a Content-Security-Policy (SecurityHeaders.cs): nothing from other origins, no inline scripts. Not tried: real phones (long press), Safari, Firefox, CBZ, DOCX and right-to-left books in the reader: T9 opens the last three.
 - 2026-12-25: T7 started. It waits for the user's OK on a mockup.
+- 2026-12-25: T7 scope grew: the user asked for a Google account (OAuth) as an alternative to SMTP settings ("yes, I want Google OAuth as alternative to SMTP settings"). T8 uses Nopds.Mail (Mailer.Available / Mailer.SendAsync) for both ways.
