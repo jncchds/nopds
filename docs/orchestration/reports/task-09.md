@@ -10,7 +10,7 @@ Commits: image check; npm updates and a flaky PDF test; empty-folder guard, labe
 |---|---|---|
 | Image, amd64 and arm64 | Workflow "Image check" (`image.yml`, `docker/check/`), native runners, publishes nothing | Pass on both, about 4 minutes: start, PDF covers, conversion, headers, compressed files |
 | Update from 0.1.5 | Same workflow: published 0.1.5 image with users, positions, uploads, settings, feed link, kosync, then this one | Pass; the web session survives too |
-| Backup and restore | Same workflow, commands of the README | Pass |
+| Backup and restore | Same workflow, commands of the README, into empty volumes and over a running installation | Pass |
 | Start without `keys` and `jwt.key` | Same workflow | Mail goes off and asks for the password again; sign-ins stay |
 | Going back to 0.1.5 | 0.1.5 started on the updated database | Runs, but search never finds the books it adds. README: restore the backup |
 | Large library, 101,000 books | Generated: 100,000 FB2 in 100 ZIPs, 1000 PDFs, database limited to 700 MB | Migrations 24 s (the note's "two minutes for 500,000" fits), first scan 3.2 s, next 1.0 s |
@@ -56,7 +56,7 @@ README in the order a new user needs, about as long as before with the new secti
 
 ## Not checked
 
-The bot's buttons in a running Telegram (tests use a fake Bot API). Real KOReader, Kindle, Google and Authentik. Safari, Firefox, real phones, screen readers. The restored backup was checked on a new installation, not over an existing one.
+The bot's buttons in a running Telegram (tests use a fake Bot API). Real KOReader, Kindle, Google and Authentik. Safari, Firefox, real phones, screen readers.
 
 ## Only the user can try
 
