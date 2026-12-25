@@ -43,7 +43,7 @@ Commits: image check; npm updates and a flaky PDF test; empty-folder guard, labe
 
 ## Docs
 
-README in the order a new user needs, a third shorter, with three pictures (generated and public domain books), settings in `.env`, updating, backup and restore, reverse proxy. The old quick start gave the book folder on the command line only, so the next `docker compose up` mounted an empty one. Release notes reordered, the security fix first. `pr-description.md` is new.
+README in the order a new user needs, about as long as before with the new sections in it, with three pictures (generated and public domain books), settings in `.env`, updating, backup and restore, reverse proxy. The old quick start gave the book folder on the command line only, so the next `docker compose up` mounted an empty one. Release notes reordered, the security fix first. `pr-description.md` is new.
 
 ## Open, worst first
 

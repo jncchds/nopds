@@ -112,6 +112,7 @@ jobs:
           docker compose exec -T postgres pg_dump -U nopds -Fc nopds > nopds.dump
           docker compose run --rm -T --no-deps --entrypoint tar nopds -C /data --exclude=./cache --exclude=./logs -czf - . > nopds-data.tgz
           tar -tzf nopds-data.tgz
+          cp check-state.json check-state.backup.json
 
       - name: Restore into empty volumes
         run: |
@@ -126,6 +127,8 @@ jobs:
 
       - name: Restore over a running installation
         run: |
+          # The database goes back in time, so only the session from then is known.
+          cp check-state.backup.json check-state.json
           docker compose stop nopds
           docker compose up -d --wait postgres
           docker compose exec -T postgres dropdb -U nopds --if-exists --force nopds

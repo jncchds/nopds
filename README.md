@@ -93,7 +93,7 @@ docker compose up -d
 
 `nopds-data.tgz` holds keys and `nopds.dump` personal data: keep both private.
 
-To restore, on this or a new server (**this replaces the database**):
+To restore, on this or a new server (**this replaces the database**; some people will have to sign in again):
 
 ```bash
 docker compose stop nopds
