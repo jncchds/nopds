@@ -33,3 +33,4 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T8 started. It waits for the user's OK on a mockup.
 - 2026-12-25: T8 merged (b80c7a2); the user approved the mockup. Mails about new books need the library's address (PublicUrl) in the mail settings, also with SMTP. Not tried: real Telegram and mail servers.
 - 2026-12-25: T9 (last task) started. After its merge: put docs/orchestration/pr-description.md on PR #2, tell the user, and mark the PR ready only when they say so.
+- 2026-12-26: T9 merged (318d9ff): the series is complete. PR #2 has the description and stays a draft until the user says "ready"; merging it to main publishes 0.1.6. Open question to the user: soft delete on by default for new libraries (T9 and the orchestrator recommend yes).
