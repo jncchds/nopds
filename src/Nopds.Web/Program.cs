@@ -77,7 +77,9 @@ builder.Services.AddNopdsScanner();
 builder.Services.AddNopdsTelegram();
 builder.Services.AddSingleton<IScanObserver, ScanHubObserver>();
 builder.Services.AddSingleton(sp => new CoverService(nopds.CacheDir, sp.GetRequiredService<BookParsers>()));
-builder.Services.AddSingleton(sp => new ConversionService(nopds.CacheDir, sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ILogger<ConversionService>>()));
+builder.Services.AddSingleton(_ => new CustomCovers(nopds.DataDir));
+builder.Services.AddSingleton(sp => new ConversionService(nopds.CacheDir, sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<ILogger<ConversionService>>(),
+    sp.GetRequiredService<CustomCovers>()));
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -184,6 +186,7 @@ api.MapAuthEndpoints();
 api.MapBrowseEndpoints();
 api.MapReadingEndpoints();
 api.MapUploadEndpoints(nopds.UploadMaxMegabytes);
+api.MapBookEditEndpoints();
 api.MapAdminEndpoints();
 app.MapHub<ScanHub>("/hubs/scan");
 app.MapOpds();

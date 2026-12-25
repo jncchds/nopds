@@ -1,7 +1,9 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using Nopds.Domain.Entities;
 
 namespace Nopds.Conversion.Epub;
 
@@ -19,6 +21,15 @@ public static class EpubWriter
         var chapters = doc.Chapters.Count > 0 ? doc.Chapters : [new EpubChapter("text/ch001.xhtml", title)];
 
         RewriteAnchors(chapters);
+        if (meta.Edited.HasFlag(EditedFields.Cover))
+        {
+            doc.CoverFile = null;
+            if (meta.Cover is { } cover)
+            {
+                doc.CoverFile = "images/cover-edited.jpg";
+                doc.Images.Add(new EpubImage(doc.CoverFile, cover.MediaType, cover.Data));
+            }
+        }
 
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
         var mimetype = zip.CreateEntry("mimetype", CompressionLevel.NoCompression);
@@ -123,6 +134,12 @@ public static class EpubWriter
         foreach (var g in meta.Genres)
         {
             metadata.Add(new XElement(dc + "subject", g));
+        }
+
+        // Other spellings of a date are not valid in an EPUB.
+        if (meta.DocDate is { } date && Regex.IsMatch(date, @"^\d{4}(-\d{2}(-\d{2})?)?\z"))
+        {
+            metadata.Add(new XElement(dc + "date", date));
         }
 
         if (!string.IsNullOrEmpty(meta.Annotation))

@@ -53,6 +53,13 @@ public class Book
     public short ParserVersion { get; set; }
 
     public CoverState Cover { get; set; }
+
+    /// <summary>Grows whenever the cover may have changed; part of cover URLs, which browsers keep for a week.</summary>
+    public int CoverVersion { get; set; }
+
+    /// <summary>Corrections to the book; only set where the catalog loads a book to serve its files (not mapped).</summary>
+    public BookEdit? Edit { get; set; }
+
     public DateTimeOffset? DeletedAt { get; set; }
 
     public List<BookAuthor> Authors { get; set; } = [];

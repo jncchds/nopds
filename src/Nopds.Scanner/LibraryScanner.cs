@@ -741,7 +741,6 @@ public sealed class LibraryScanner(
             }
         }
 
-        await db.Database.ExecuteSqlRawAsync("DELETE FROM authors a WHERE NOT EXISTS (SELECT 1 FROM book_authors x WHERE x.author_id = a.id)", ct);
-        await db.Database.ExecuteSqlRawAsync("DELETE FROM series s WHERE NOT EXISTS (SELECT 1 FROM book_series x WHERE x.series_id = s.id)", ct);
+        await BookFieldsWriter.RemoveUnusedNamesAsync(db, null, null, ct);
     }
 }

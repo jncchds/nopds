@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using NpgsqlTypes;
 using Nopds.Domain.Entities;
 using Nopds.Domain.Text;
 using Nopds.Formats;
@@ -27,17 +25,15 @@ public sealed record BookRecord(
     short ParserVersion = 0);
 
 /// <summary>
-/// Single-writer persistence for one scan: creates catalogs, upserts authors/series/genres with
-/// INSERT … ON CONFLICT (safe when several libraries scan concurrently) and stores books in batches.
+/// Single-writer persistence for one scan: creates catalogs and stores books in batches, with people's corrections
+/// (<see cref="BookEdit"/>) on top of what the files say. Safe when other libraries scan or somebody edits at the same time.
 /// </summary>
 internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, GenreCatalog genreCatalog, int libraryId)
 {
     private sealed record CatalogInfo(long Id, CatalogType Type, long Size, DateTimeOffset? Mtime);
 
     private readonly Dictionary<string, CatalogInfo> _catalogs = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, long> _authors = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, long> _series = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, int> _genres = new(StringComparer.Ordinal);
+    private readonly BookFieldsWriter _fields = new(genreCatalog);
 
     public IReadOnlyDictionary<string, long> CatalogIds => _catalogs.ToDictionary(kv => kv.Key, kv => kv.Value.Id);
 
@@ -48,11 +44,6 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
                      .Select(c => new { c.Path, c.Id, c.Type, c.Size, c.Mtime }).ToListAsync(ct))
         {
             _catalogs[c.Path] = new CatalogInfo(c.Id, c.Type, c.Size, c.Mtime);
-        }
-
-        foreach (var g in await db.Genres.AsNoTracking().Select(g => new { g.Code, g.Id }).ToListAsync(ct))
-        {
-            _genres[g.Code] = g.Id;
         }
     }
 
@@ -122,28 +113,74 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
             }
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        await EnsureAuthorsAsync(db, batch.SelectMany(r => r.Meta.Authors), ct);
-        await EnsureSeriesAsync(db, batch.SelectMany(r => r.Meta.Series.Select(s => s.Name)), ct);
-        await EnsureGenresAsync(db, batch.Where(AcceptsUnknownGenres).SelectMany(r => r.Meta.Genres), ct);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var (added, updated) = await StoreAsync(batch, catalogIds, ct);
+                Interlocked.Add(ref progress.BooksAdded, added);
+                Interlocked.Add(ref progress.BooksUpdated, updated);
+                return;
+            }
+            catch (Exception ex)
+            {
+                _fields.Forget();
+                if (attempt == 3 || !BookFieldsWriter.IsCollision(ex))
+                {
+                    throw;
+                }
+            }
+        }
+    }
 
-        var updateIds = batch.Where(r => r.ExistingId is not null).Select(r => r.ExistingId!.Value).ToList();
+    private async Task<(int Added, int Updated)> StoreAsync(IReadOnlyList<BookRecord> batch, Dictionary<string, long> catalogIds, CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        // An edit saved while this batch was being read is either finished before the lock, and seen below, or waits for it.
+        var updateIds = batch.Where(r => r.ExistingId is not null).Select(r => r.ExistingId!.Value).ToArray();
         var existing = new Dictionary<long, Book>();
-        if (updateIds.Count > 0)
+        if (updateIds.Length > 0)
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT id FROM books WHERE id = ANY({updateIds}) ORDER BY id FOR UPDATE", ct);
+            existing = await db.Books.Where(b => updateIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
+        }
+
+        var paths = batch.Select(r => r.RelPath).Distinct().ToArray();
+        var edits = await db.BookEdits.Where(e => e.LibraryId == libraryId && paths.Contains(e.RelPath)).ToDictionaryAsync(e => (e.RelPath, e.EntryName), ct);
+
+        await _fields.LoadGenresAsync(db, ct);
+        var newGenres = batch.Where(AcceptsUnknownGenres).SelectMany(r => r.Meta.Genres).Select(BookFieldsWriter.NormalizeGenre).ToHashSet();
+        var books = new List<(BookRecord Record, BookFields Fields, BookEdit? Edit)>();
+        foreach (var r in batch)
+        {
+            var fields = FromFile(r, g => _fields.IsKnownGenre(g) || newGenres.Contains(g));
+            if (edits.TryGetValue((r.RelPath, r.EntryName), out var edit))
+            {
+                edit.Original = fields;
+                fields = edit.Merged;
+            }
+
+            books.Add((r, fields, edit));
+        }
+
+        await _fields.EnsureAsync(db, books.Select(b => b.Fields).ToList(), ct);
+        if (updateIds.Length > 0)
         {
             await db.BookAuthors.Where(x => updateIds.Contains(x.BookId)).ExecuteDeleteAsync(ct);
             await db.BookGenres.Where(x => updateIds.Contains(x.BookId)).ExecuteDeleteAsync(ct);
             await db.BookSeries.Where(x => updateIds.Contains(x.BookId)).ExecuteDeleteAsync(ct);
-            existing = await db.Books.Where(b => updateIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, ct);
         }
 
         int added = 0, updated = 0;
-        foreach (var r in batch)
+        foreach (var (r, fields, edit) in books)
         {
             Book book;
             if (r.ExistingId is { } id && existing.TryGetValue(id, out var found))
             {
                 book = found;
+                book.CoverVersion++;
                 updated++;
             }
             else
@@ -153,15 +190,22 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
                 added++;
             }
 
-            Fill(book, r, catalogIds[r.CatalogPath]);
+            FillFile(book, r, catalogIds[r.CatalogPath]);
+            book.Cover = CoverStateOf(edit);
+            _fields.Apply(book, fields);
         }
 
         await db.SaveChangesAsync(ct);
-        Interlocked.Add(ref progress.BooksAdded, added);
-        Interlocked.Add(ref progress.BooksUpdated, updated);
+        await tx.CommitAsync(ct);
+        return (added, updated);
     }
 
-    private void Fill(Book book, BookRecord r, long catalogId)
+    /// <summary>The book's own cover is only known once somebody asks for it.</summary>
+    internal static CoverState CoverStateOf(BookEdit? edit) =>
+        edit?.Fields.HasFlag(EditedFields.Cover) != true ? CoverState.Unknown : edit.CoverFile is null ? CoverState.None : CoverState.Present;
+
+    /// <summary>What the file says, within the limits of the catalog.</summary>
+    private static BookFields FromFile(BookRecord r, Func<string, bool> knownGenre)
     {
         var m = r.Meta;
         var title = TextNormalizer.Strip(m.Title);
@@ -170,9 +214,19 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
             title = Path.GetFileNameWithoutExtension(r.FileName);
         }
 
-        title = TextNormalizer.Truncate(title, 512);
-        var authors = m.Authors.Select(a => TextNormalizer.Truncate(a, 256)).Distinct().ToList();
+        return new BookFields(
+            TextNormalizer.Truncate(title, 512),
+            m.Authors.Select(a => TextNormalizer.Truncate(a, 256)).Distinct().ToList(),
+            m.Series.DistinctBy(s => s.Name).Select(s => new SeriesEntry(TextNormalizer.Truncate(s.Name, 256), s.Number)).ToList(),
+            m.Genres.Select(BookFieldsWriter.NormalizeGenre).Distinct().Where(g => g.Length > 0 && knownGenre(g)).ToList(),
+            string.IsNullOrEmpty(m.Lang) ? null : TextNormalizer.Truncate(m.Lang.ToLowerInvariant(), 16),
+            string.IsNullOrEmpty(m.DocDate) ? null : TextNormalizer.Truncate(m.DocDate, 32),
+            string.IsNullOrEmpty(m.Annotation) ? null : TextNormalizer.Truncate(m.Annotation, 10000));
+    }
 
+    /// <summary>What people can't change: where the book is and what its bytes are.</summary>
+    private void FillFile(Book book, BookRecord r, long catalogId)
+    {
         book.LibraryId = libraryId;
         book.CatalogId = catalogId;
         book.Container = r.Container;
@@ -182,51 +236,10 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
         book.Format = TextNormalizer.Truncate(r.Format, 16);
         book.FileSize = r.FileSize;
         book.FileMtime = r.FileMtime;
-        book.Title = title;
-        book.SearchTitle = TextNormalizer.Truncate(TextNormalizer.SearchKey(title), 512);
-        book.Annotation = string.IsNullOrEmpty(m.Annotation) ? null : TextNormalizer.Truncate(m.Annotation, 10000);
-        book.DocDate = string.IsNullOrEmpty(m.DocDate) ? null : TextNormalizer.Truncate(m.DocDate, 32);
-        book.Lang = string.IsNullOrEmpty(m.Lang) ? null : TextNormalizer.Truncate(m.Lang.ToLowerInvariant(), 16);
-        book.LangCode = LangCodes.Detect(title);
-        book.DupGroupKey = DocumentHashes.DuplicateKey(title, authors);
         book.ContentHash = r.ContentHash;
         book.KoreaderHash = r.KoreaderHash;
         book.ParserVersion = r.ParserVersion;
-        book.Cover = CoverState.Unknown;
         book.DeletedAt = null;
-
-        // Search looks at the stored names, so only authors and series that are linked count.
-        var searchable = new List<string> { book.SearchTitle };
-        short pos = 0;
-        foreach (var a in authors)
-        {
-            var key = TextNormalizer.Truncate(TextNormalizer.SearchKey(a), 256);
-            if (_authors.TryGetValue(key, out var authorId))
-            {
-                searchable.Add(key);
-                book.Authors.Add(new BookAuthor { AuthorId = authorId, Position = pos++ });
-            }
-        }
-
-        foreach (var s in m.Series.DistinctBy(s => s.Name))
-        {
-            var key = TextNormalizer.Truncate(TextNormalizer.SearchKey(s.Name), 256);
-            if (_series.TryGetValue(key, out var seriesId) && book.Series.All(x => x.SeriesId != seriesId))
-            {
-                searchable.Add(key);
-                book.Series.Add(new BookSeries { SeriesId = seriesId, SerNo = s.Number });
-            }
-        }
-
-        book.SearchText = SearchWords.TextOf(searchable);
-
-        foreach (var g in m.Genres.Select(NormalizeGenre).Distinct())
-        {
-            if (_genres.TryGetValue(g, out var genreId))
-            {
-                book.Genres.Add(new BookGenre { GenreId = genreId });
-            }
-        }
     }
 
     /// <summary>
@@ -234,74 +247,4 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
     /// so they only count when they happen to match a known genre code.
     /// </summary>
     private static bool AcceptsUnknownGenres(BookRecord r) => r.Format == "fb2" || r.Container == BookContainer.Inpx;
-
-    private static string NormalizeGenre(string g) => TextNormalizer.Truncate(g.Trim().ToLowerInvariant(), 64);
-
-    private async Task EnsureAuthorsAsync(NopdsDbContext db, IEnumerable<string> names, CancellationToken ct)
-    {
-        var missing = names.Select(n => TextNormalizer.Truncate(n, 256))
-            .Select(n => (Name: n, Key: TextNormalizer.Truncate(TextNormalizer.SearchKey(n), 256)))
-            .Where(x => x.Key.Length > 0 && !_authors.ContainsKey(x.Key))
-            .DistinctBy(x => x.Key).ToList();
-        if (missing.Count == 0)
-        {
-            return;
-        }
-
-        await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO authors (full_name, search_name, lang_code) SELECT * FROM unnest(@n, @k, @c) ON CONFLICT (search_name) DO NOTHING",
-            [TextArray("n", missing.Select(m => m.Name)), TextArray("k", missing.Select(m => m.Key)), IntArray("c", missing.Select(m => (int)LangCodes.Detect(m.Name)))],
-            ct);
-        var keys = missing.Select(m => m.Key).ToList();
-        foreach (var a in await db.Authors.Where(a => keys.Contains(a.SearchName)).Select(a => new { a.Id, a.SearchName }).ToListAsync(ct))
-        {
-            _authors[a.SearchName] = a.Id;
-        }
-    }
-
-    private async Task EnsureSeriesAsync(NopdsDbContext db, IEnumerable<string> names, CancellationToken ct)
-    {
-        var missing = names.Select(n => TextNormalizer.Truncate(n, 256))
-            .Select(n => (Name: n, Key: TextNormalizer.Truncate(TextNormalizer.SearchKey(n), 256)))
-            .Where(x => x.Key.Length > 0 && !_series.ContainsKey(x.Key))
-            .DistinctBy(x => x.Key).ToList();
-        if (missing.Count == 0)
-        {
-            return;
-        }
-
-        await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO series (name, search_name, lang_code) SELECT * FROM unnest(@n, @k, @c) ON CONFLICT (search_name) DO NOTHING",
-            [TextArray("n", missing.Select(m => m.Name)), TextArray("k", missing.Select(m => m.Key)), IntArray("c", missing.Select(m => (int)LangCodes.Detect(m.Name)))],
-            ct);
-        var keys = missing.Select(m => m.Key).ToList();
-        foreach (var s in await db.Series.Where(s => keys.Contains(s.SearchName)).Select(s => new { s.Id, s.SearchName }).ToListAsync(ct))
-        {
-            _series[s.SearchName] = s.Id;
-        }
-    }
-
-    private async Task EnsureGenresAsync(NopdsDbContext db, IEnumerable<string> codes, CancellationToken ct)
-    {
-        var missing = codes.Select(NormalizeGenre).Where(c => c.Length > 0 && !_genres.ContainsKey(c)).Distinct().ToList();
-        if (missing.Count == 0)
-        {
-            return;
-        }
-
-        await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO genres (code, section) SELECT * FROM unnest(@k, @s) ON CONFLICT (code) DO NOTHING",
-            [TextArray("k", missing), TextArray("s", missing.Select(c => genreCatalog.SectionOf(c) ?? GenreCatalog.UnknownSection))],
-            ct);
-        foreach (var g in await db.Genres.Where(g => missing.Contains(g.Code)).Select(g => new { g.Id, g.Code }).ToListAsync(ct))
-        {
-            _genres[g.Code] = g.Id;
-        }
-    }
-
-    private static NpgsqlParameter TextArray(string name, IEnumerable<string> values) =>
-        new(name, NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = values.ToArray() };
-
-    private static NpgsqlParameter IntArray(string name, IEnumerable<int> values) =>
-        new(name, NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = values.ToArray() };
 }

@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.AddSingleton(_ => BookParsers.CreateDefault());
         services.AddScoped<LibraryScanner>();
         services.AddScoped<BookUploader>();
+        services.AddScoped<BookEditor>();
         services.AddSingleton<ScanCoordinator>();
         services.AddHostedService(sp => sp.GetRequiredService<ScanCoordinator>());
         services.AddHostedService<ScanScheduler>();

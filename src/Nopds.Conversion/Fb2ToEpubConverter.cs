@@ -16,7 +16,7 @@ public sealed class Fb2ToEpubConverter : IBookConverter
 
     public string Target => "epub";
 
-    /// <summary>FB2 carries rich metadata of its own, so the catalog metadata only fills gaps.</summary>
+    /// <summary>FB2 carries rich metadata of its own, so the catalog metadata only fills gaps and corrects what was edited.</summary>
     public void Convert(byte[] input, BookMetadata meta, Stream output) => Convert(input, output, meta);
 
     private static readonly XNamespace X = Xhtml.Ns;

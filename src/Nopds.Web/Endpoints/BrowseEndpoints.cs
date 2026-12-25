@@ -10,7 +10,7 @@ namespace Nopds.Web.Endpoints;
 
 public static class BrowseEndpoints
 {
-    public sealed record BookDetails(BookSummary Book, IReadOnlyList<string> ConvertTargets, bool OnShelf, string? KoreaderHash);
+    public sealed record BookDetails(BookSummary Book, IReadOnlyList<string> ConvertTargets, bool OnShelf, string? KoreaderHash, bool CanEdit);
 
     public sealed record SiteConfig(string Title, string Subtitle, string Version, AccessMode Access, bool AlphabetMenu, int SplitItems, int PageSize, bool ShowCovers, string[] Languages, string? Sso,
         IReadOnlyList<string> ReaderConversions, IReadOnlyDictionary<string, IReadOnlyList<string>> Conversions, UploadConfig? Uploads, string? TelegramBot);
@@ -68,7 +68,7 @@ public static class BrowseEndpoints
 
             var onShelf = user.Id is { } uid && await db.ReadingStates.AnyAsync(r => r.UserId == uid && r.BookId == id, ct);
             var ko = await db.Books.Where(b => b.Id == id).Select(b => b.KoreaderHash).FirstOrDefaultAsync(ct);
-            return Results.Ok(new BookDetails(book, conversion.TargetsFor(book.Format), onShelf, ko));
+            return Results.Ok(new BookDetails(book, conversion.TargetsFor(book.Format), onShelf, ko, BookEditEndpoints.CanEdit(book, user)));
         });
 
         g.MapGet("/books/{id:long}/editions", (long id, ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>

@@ -178,6 +178,10 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("cover");
 
+                    b.Property<int>("CoverVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("cover_version");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -328,6 +332,65 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_book_authors_author_id");
 
                     b.ToTable("book_authors", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.BookEdit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CoverFile")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cover_file");
+
+                    b.Property<string>("EntryName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("entry_name");
+
+                    b.Property<int>("Fields")
+                        .HasColumnType("integer")
+                        .HasColumnName("fields");
+
+                    b.Property<int>("LibraryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("library_id");
+
+                    b.Property<string>("Original")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("original");
+
+                    b.Property<string>("RelPath")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("rel_path");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_book_edits");
+
+                    b.HasIndex("LibraryId", "RelPath", "EntryName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_book_edits_library_id_rel_path_entry_name");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("LibraryId", "RelPath", "EntryName"), false);
+
+                    b.ToTable("book_edits", (string)null);
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.BookGenre", b =>
@@ -1036,6 +1099,18 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("Book");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.BookEdit", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_book_edits_libraries_library_id");
+
+                    b.Navigation("Library");
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.BookGenre", b =>

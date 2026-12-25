@@ -242,6 +242,48 @@ public class DocumentConverterTests
         }
     }
 
+    [Fact]
+    public async Task External_converters_get_an_epub_with_the_edits()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "nopds-conv-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(root);
+        try
+        {
+            var settings = new ConversionSettings { External = [new ExternalConverter { Source = "epub", Target = "azw3", Command = "cp {input} {output}" }] };
+            var service = new ConversionService(root, () => settings, NullLogger<ConversionService>.Instance);
+            File.Copy(TestFiles.PathOf("mirer.epub"), Path.Combine(root, "book.epub"));
+            var original = await File.ReadAllBytesAsync(Path.Combine(root, "book.epub"));
+            var library = new Library { Name = "t", RootPath = root };
+            var book = new Book { Id = 1, Library = library, RelPath = "book.epub", FileName = "book.epub", Format = "epub", Title = "Edited", SearchTitle = "EDITED", Lang = "uk" };
+            book.Authors.Add(new BookAuthor { Author = new Author { FullName = "Last First", SearchName = "LAST FIRST" } });
+
+            var before = await ReadAsync(await service.ConvertAsync(library, book, "azw3"));
+            Assert.NotEqual("Edited", before.Title);
+            Assert.NotNull(before.Cover);
+
+            var fields = new BookFields("Edited", ["Last First"], [], [], "uk", null, null);
+            book.Edit = new BookEdit
+            {
+                RelPath = "book.epub", Values = fields, Original = fields,
+                Fields = EditedFields.Title | EditedFields.Authors | EditedFields.Series | EditedFields.Annotation | EditedFields.Cover,
+            };
+            var after = await ReadAsync(await service.ConvertAsync(library, book, "azw3"));
+            Assert.Equal("Edited", after.Title);
+            Assert.Equal(["Last First"], after.Authors);
+            Assert.True(string.IsNullOrEmpty(after.Annotation));
+            Assert.Empty(after.Series);
+            Assert.Equal(before.Lang, after.Lang);
+            Assert.Equal(original, await File.ReadAllBytesAsync(Path.Combine(root, "book.epub")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        static async Task<BookMetadata> ReadAsync(ConvertedFile? file) =>
+            new EpubParser().Parse(new MemoryStream(await File.ReadAllBytesAsync(file!.Path)), "x.epub", includeCover: true);
+    }
+
     private static byte[] Zip(Dictionary<string, object> entries)
     {
         using var ms = new MemoryStream();
