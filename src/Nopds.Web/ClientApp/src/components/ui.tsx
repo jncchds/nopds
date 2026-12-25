@@ -27,6 +27,17 @@ export function ErrorBox({ error }: { error: unknown }) {
   )
 }
 
+/** How many new things there are; screen readers get the words. */
+export function CountBadge({ count }: { count: number }) {
+  const { t } = useTranslation()
+  return (
+    <span className="inline-block min-w-[1.15rem] shrink-0 rounded-full bg-accent px-1.5 text-center text-[0.7rem] leading-[1.15rem] font-bold text-accent-contrast tabular-nums">
+      <span aria-hidden>{count > 999 ? '999+' : count}</span>
+      <span className="sr-only">{t('follows.newCount', { count })}</span>
+    </span>
+  )
+}
+
 export function Empty({ children }: { children?: ReactNode }) {
   const { t } = useTranslation()
   return <div className="py-16 text-center muted">{children ?? t('common.nothing')}</div>

@@ -66,7 +66,7 @@ export function mailInput(form: MailForm, saved: MailSettings) {
   const { password, googleClientSecret, port, maxAttachmentMb, ...rest } =
     form.provider === 'google'
       ? { ...old, enabled: form.enabled, provider: form.provider, senderName: form.senderName, maxAttachmentMb: form.maxAttachmentMb, googleClientId: form.googleClientId, googleClientSecret: form.googleClientSecret, publicUrl: form.publicUrl }
-      : { ...form, googleClientId: old.googleClientId, googleClientSecret: '', publicUrl: old.publicUrl }
+      : { ...form, googleClientId: old.googleClientId, googleClientSecret: '' }
   return {
     ...rest,
     port: Number(port) || 0,

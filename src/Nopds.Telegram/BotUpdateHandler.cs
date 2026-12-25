@@ -11,6 +11,7 @@ using Nopds.Domain.Text;
 using Nopds.Formats;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
+using Nopds.Infrastructure.Follows;
 using Nopds.Infrastructure.Identity;
 using Nopds.Infrastructure.Reading;
 using Nopds.Infrastructure.Settings;
@@ -62,7 +63,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             else if (update.CallbackQuery is { Data: { } data, Message: { } cbMessage } cb)
             {
                 await bot.AnswerCallbackQuery(cb.Id, cancellationToken: ct);
-                await OnCallbackAsync(bot, cbMessage.Chat.Id, cbMessage.Id, cb.From, data, ct);
+                await OnCallbackAsync(bot, cbMessage.Chat.Id, cbMessage, cb.From, data, ct);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -304,7 +305,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         await bot.SendMessage(chat, L.Format(lang, "tg.linked", user.UserName ?? string.Empty) + "\n\n" + L.Get(lang, "tg.welcome"), cancellationToken: ct);
     }
 
-    private async Task OnCallbackAsync(ITelegramBotClient bot, long chat, int messageId, User from, string data, CancellationToken ct)
+    private async Task OnCallbackAsync(ITelegramBotClient bot, long chat, Message message, User from, string data, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var sp = scope.ServiceProvider;
@@ -331,7 +332,13 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
                 await BookCardAsync(bot, chat, sp, caller, long.Parse(p[1]), ct);
                 break;
             case "w" when p.Length == 3:
-                await SetWantAsync(bot, chat, messageId, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
+                await SetWantAsync(bot, chat, message.Id, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
+                break;
+            case "f" when p.Length == 4:
+                await SetFollowAsync(bot, chat, message, sp, caller, p[1] == "a" ? FollowKind.Author : FollowKind.Series, long.Parse(p[2]), p[3] == "1", ct);
+                break;
+            case "n" when p.Length == 2 && caller.User is not null:
+                await BooksAsync(bot, chat, sp, caller, new BookQuery { News = true, Sort = BookSort.Shelf }, "n", int.Parse(p[1]), ct);
                 break;
             case "d" when p.Length == 3:
                 await SendBookAsync(bot, chat, sp, caller, long.Parse(p[1]), p[2], ct);
@@ -340,7 +347,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
                 await SendToEReaderAsync(bot, chat, sp, caller, long.Parse(p[1]), ct);
                 break;
             case "u" when p.Length == 3:
-                await SetPrivacyAsync(bot, chat, messageId, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
+                await SetPrivacyAsync(bot, chat, message.Id, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
                 break;
         }
     }
@@ -401,6 +408,12 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         if (result.HasNext)
         {
             rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.more"), $"{pagePrefix}:{page + 1}")]);
+        }
+
+        if (caller.User is { } user && (query.AuthorId ?? query.SeriesId) is { } target)
+        {
+            var kind = query.AuthorId is null ? FollowKind.Series : FollowKind.Author;
+            rows.Add([FollowButton(caller.Lang, kind, target, await sp.GetRequiredService<FollowService>().FindAsync(user.Id, kind, target, ct) is not null)]);
         }
 
         await bot.SendMessage(chat, L.Get(caller.Lang, result.Similar ? "similar.books" : "found.books"), replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
@@ -489,6 +502,58 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             await bot.EditMessageReplyMarkup(chat, messageId, CardKeyboard(caller, book, sp.GetRequiredService<ConversionService>(), sp.GetRequiredService<BookMailer>()), cancellationToken: ct);
         }
     }
+
+    private static InlineKeyboardButton FollowButton(string lang, FollowKind kind, long target, bool following) => InlineKeyboardButton.WithCallbackData(
+        L.Get(lang, following ? "tg.unfollow" : kind == FollowKind.Author ? "tg.followAuthor" : "tg.followSeries"),
+        $"f:{(kind == FollowKind.Author ? 'a' : 's')}:{target}:{(following ? 0 : 1)}");
+
+    /// <summary>Follows the author or series whose books are listed, or stops, and shows that on the button below the list.</summary>
+    private async Task SetFollowAsync(ITelegramBotClient bot, long chat, Message message, IServiceProvider sp, Caller caller, FollowKind kind, long target, bool follow,
+        CancellationToken ct)
+    {
+        var follows = sp.GetRequiredService<FollowService>();
+        var result = FollowResult.NotFound;
+        if (caller.User is { } user)
+        {
+            if (follow)
+            {
+                (result, _) = await follows.FollowAsync(caller.Scope, kind, target, ct);
+            }
+            else
+            {
+                result = FollowResult.Ok;
+                if (await follows.FindAsync(user.Id, kind, target, ct) is { } id)
+                {
+                    await follows.UnfollowAsync(user.Id, id, ct);
+                }
+            }
+        }
+
+        if (result != FollowResult.Ok)
+        {
+            await bot.SendMessage(chat, result == FollowResult.TooMany ? L.Format(caller.Lang, "tg.followTooMany", Follow.MaxPerUser) : L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        if (message.ReplyMarkup is not { } markup)
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, follow ? "tg.followed" : "tg.unfollowed"), cancellationToken: ct);
+            return;
+        }
+
+        // The other buttons stay, whatever page they show.
+        var rows = markup.InlineKeyboard.Select(row => row.Select(b => b.CallbackData?.StartsWith("f:", StringComparison.Ordinal) == true
+            ? FollowButton(caller.Lang, kind, target, follow) : b).ToArray()).ToArray();
+        await bot.EditMessageReplyMarkup(chat, message.Id, new InlineKeyboardMarkup(rows), cancellationToken: ct);
+        if (follow && await NeedsHintAsync(sp, caller.User!.Id, ct))
+        {
+            await bot.SendMessage(chat, L.Get(caller.Lang, "tg.followed"), cancellationToken: ct);
+        }
+    }
+
+    /// <summary>Following alone sends nothing; whoever has not switched notices on is told where to do that.</summary>
+    private static async Task<bool> NeedsHintAsync(IServiceProvider sp, Guid userId, CancellationToken ct) =>
+        !await sp.GetRequiredService<NopdsDbContext>().NoticeSettings.AnyAsync(s => s.UserId == userId && s.Telegram, ct);
 
     private async Task SendBookAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, string format, CancellationToken ct)
     {
@@ -606,5 +671,6 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         return id;
     }
 
-    private static string Trim(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+    /// <summary>Never cuts a character of two code units in half.</summary>
+    internal static string Trim(string s, int max) => s.Length <= max ? s : s[..(char.IsHighSurrogate(s[max - 2]) ? max - 2 : max - 1)] + "…";
 }

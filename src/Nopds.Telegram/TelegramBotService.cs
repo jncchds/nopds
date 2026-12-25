@@ -12,7 +12,7 @@ namespace Nopds.Telegram;
 /// Optional Telegram bot hosted inside the web app. It runs only when enabled with a token in the
 /// admin settings and restarts automatically when those settings change (long polling, no webhook).
 /// </summary>
-public sealed class TelegramBotService(SettingsStore settings, IServiceScopeFactory scopes, TelegramLinks links, ILoggerFactory loggers) : BackgroundService
+public sealed class TelegramBotService(SettingsStore settings, IServiceScopeFactory scopes, TelegramLinks links, TelegramNotices notices, ILoggerFactory loggers) : BackgroundService
 {
     private readonly ILogger _log = loggers.CreateLogger<TelegramBotService>();
     private CancellationTokenSource? _restart;
@@ -38,6 +38,7 @@ public sealed class TelegramBotService(SettingsStore settings, IServiceScopeFact
                     var me = await bot.GetMe(_restart.Token);
                     _log.LogInformation("Telegram bot @{Bot} started", me.Username);
                     links.BotUsername = me.Username;
+                    notices.Bot = bot;
                     var handler = new BotUpdateHandler(scopes, settings, links, loggers.CreateLogger<BotUpdateHandler>());
                     await bot.ReceiveAsync(handler, new ReceiverOptions
                     {
@@ -57,6 +58,7 @@ public sealed class TelegramBotService(SettingsStore settings, IServiceScopeFact
                 finally
                 {
                     links.BotUsername = null;
+                    notices.Bot = null;
                 }
             }
         }

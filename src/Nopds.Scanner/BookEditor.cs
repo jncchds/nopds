@@ -6,6 +6,7 @@ using Nopds.Domain.Entities;
 using Nopds.Formats.Covers;
 using Nopds.Infrastructure.Browse;
 using Nopds.Infrastructure.Data;
+using Nopds.Infrastructure.Follows;
 using Nopds.Infrastructure.Genres;
 
 namespace Nopds.Scanner;
@@ -47,7 +48,7 @@ public sealed class EditConflictException() : Exception("Somebody else changed t
 /// (<see cref="BookEdit"/>) and put over the file's values here and in every scan, both under a lock on the book's row, so
 /// neither loses the other's work. Callers check who may edit.
 /// </summary>
-public sealed partial class BookEditor(IDbContextFactory<NopdsDbContext> dbFactory, GenreCatalog genres, CustomCovers covers, ILogger<BookEditor> log)
+public sealed partial class BookEditor(IDbContextFactory<NopdsDbContext> dbFactory, GenreCatalog genres, CustomCovers covers, FollowService follows, ILogger<BookEditor> log)
 {
     public const int MaxAuthors = 50;
     public const int MaxSeries = 10;
@@ -124,6 +125,19 @@ public sealed partial class BookEditor(IDbContextFactory<NopdsDbContext> dbFacto
             await BookFieldsWriter.RemoveUnusedNamesAsync(db, stored.LeftAuthors, stored.LeftSeries, CancellationToken.None);
         }
 
+        foreach (var (kind, from, to) in stored.Renames)
+        {
+            try
+            {
+                await follows.RenamedAsync(kind, from, to, bookId, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                // The edit itself is saved.
+                log.LogError(ex, "Follows were not taken along to a new name");
+            }
+        }
+
         StatsInvalidation.Invalidate();
         return stored.State;
     }
@@ -132,7 +146,7 @@ public sealed partial class BookEditor(IDbContextFactory<NopdsDbContext> dbFacto
     public Task<BookEditState?> ResetAsync(long bookId, Guid? version, CancellationToken ct = default) =>
         SaveAsync(bookId, new BookEditRequest(version, EditedFields.None, new BookFields("", [], [], [], null, null, null), CoverChange.Own, null), shared: false, ct);
 
-    private sealed record Stored(BookEditState State, string? OldCover, long[] LeftAuthors, long[] LeftSeries);
+    private sealed record Stored(BookEditState State, string? OldCover, long[] LeftAuthors, long[] LeftSeries, (FollowKind Kind, string From, string To)[] Renames);
 
     private async Task<Stored?> StoreAsync(long bookId, BookEditRequest request, EditedFields edited, BookFields values, string? image, bool shared, CancellationToken ct)
     {
@@ -226,9 +240,24 @@ public sealed partial class BookEditor(IDbContextFactory<NopdsDbContext> dbFacto
 
         await db.SaveChangesAsync(ct);
         var state = await StateAsync(db, bookId, ct);
+        var newAuthors = book.Authors.Select(a => a.AuthorId).ToArray();
+        var newSeries = book.Series.Select(s => s.SeriesId).ToArray();
+        long[] leftAuthors = [.. oldAuthors.Except(newAuthors)], leftSeries = [.. oldSeries.Except(newSeries)];
+        var renames = new List<(FollowKind, string, string)>();
+        if (leftAuthors is [var oldAuthor] && newAuthors.Except(oldAuthors).ToArray() is [var newAuthor])
+        {
+            renames.Add((FollowKind.Author, await db.Authors.Where(a => a.Id == oldAuthor).Select(a => a.SearchName).SingleAsync(ct),
+                await db.Authors.Where(a => a.Id == newAuthor).Select(a => a.SearchName).SingleAsync(ct)));
+        }
+
+        if (leftSeries is [var oldOne] && newSeries.Except(oldSeries).ToArray() is [var newOne])
+        {
+            renames.Add((FollowKind.Series, await db.Series.Where(s => s.Id == oldOne).Select(s => s.SearchName).SingleAsync(ct),
+                await db.Series.Where(s => s.Id == newOne).Select(s => s.SearchName).SingleAsync(ct)));
+        }
+
         await tx.CommitAsync(ct);
-        return new Stored(state!, oldCover == coverFile ? null : oldCover,
-            oldAuthors.Except(book.Authors.Select(a => a.AuthorId)).ToArray(), oldSeries.Except(book.Series.Select(s => s.SeriesId)).ToArray());
+        return new Stored(state!, oldCover == coverFile ? null : oldCover, leftAuthors, leftSeries, [.. renames]);
     }
 
     private static Task<BookEdit?> EditOfAsync(NopdsDbContext db, Book book, CancellationToken ct) =>

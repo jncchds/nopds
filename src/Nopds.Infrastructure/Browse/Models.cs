@@ -23,7 +23,7 @@ public enum BookSort
     Added,
     SeriesNumber,
 
-    /// <summary>For the history, a status or a shelf: last opened, changed or added first.</summary>
+    /// <summary>For the history, a status, a shelf or the new books of follows: last opened, changed, added or found first.</summary>
     Shelf,
 }
 
@@ -54,8 +54,11 @@ public sealed record BookQuery
     /// <summary>Books on this shelf of the scope's user; nothing for anybody else's shelf.</summary>
     public long? OnShelf { get; init; }
 
+    /// <summary>New books of the authors and series the scope's user follows.</summary>
+    public bool News { get; init; }
+
     /// <summary>A user's own list shows exactly the editions put there, also when duplicates are hidden.</summary>
-    public bool IsPersonal => ShelfOf is not null || Status is not null || OnShelf is not null;
+    public bool IsPersonal => ShelfOf is not null || Status is not null || OnShelf is not null || News;
 
     /// <summary>Filter by the book's declared language (e.g. "uk").</summary>
     public string? BookLanguage { get; init; }

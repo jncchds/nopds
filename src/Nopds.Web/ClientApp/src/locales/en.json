@@ -26,6 +26,7 @@
     "authors": "Authors",
     "books": "Books",
     "folders": "Folders",
+    "following": "Following",
     "genres": "Genres",
     "home": "Home",
     "library": "Library",
@@ -568,8 +569,10 @@
       "publicUrl": "Google returns only to an https address with a domain name, or to http://localhost.",
       "googleConnection": "Connect the Google account first.",
       "address": "Enter one valid mail address for the test.",
-      "off": "Mail is off."
-    }
+      "off": "Mail is off.",
+      "publicUrlSmtp": "Enter the address the library is opened at, starting with http:// or https:// and without a path, or leave it empty."
+    },
+    "publicUrlLinks": "The links in mails about new books lead there. Without it, no such mails are sent."
   },
   "mailFailure": {
     "off": "mail is switched off",
@@ -615,5 +618,68 @@
     "addAddress": "add your e-reader's address",
     "tooLarge": "Too large to send: this book is {{size}}, the limit is {{limit}}.",
     "failed": "Not sent: {{reason}}."
+  },
+  "follows": {
+    "follow": "Follow",
+    "following": "Following",
+    "unfollow": "Unfollow",
+    "unfollowName": "Unfollow {{name}}",
+    "tooMany": "You can follow up to 500 authors and series.",
+    "private": "Only you see whom and what you follow.",
+    "newBooks": "New books",
+    "list": "Authors and series",
+    "author": "Author",
+    "series": "Series",
+    "new": "New",
+    "newCount_one": "{{count}} new book",
+    "newCount_other": "{{count}} new books",
+    "home": "New from what you follow",
+    "noNews": "No new books yet. They appear here after the library is scanned.",
+    "none": "You follow nobody yet. Open an author or a series and choose “Follow”.",
+    "noBooks": "No books right now. You stay informed when one arrives.",
+    "told": "New books are listed here. You can also get them",
+    "by": {
+      "both": "by Telegram or mail",
+      "telegram": "by Telegram",
+      "mail": "by mail"
+    }
+  },
+  "notices": {
+    "title": "New books from what you follow",
+    "hint": "Choose whether you want to be told about new books. They are always listed under",
+    "telegram": "By Telegram",
+    "telegramHint": "The bot writes to you, one message for all new books.",
+    "telegramTo": "The bot writes to {{name}}, one message for all new books.",
+    "notLinked": "First link your Telegram account on this page.",
+    "blocked": "Switched off: you have blocked the bot. Unblock it in Telegram, then switch this on again.",
+    "mail": "By mail",
+    "mailTo": "To {{address}}, at most once a day.",
+    "noAddress": "First confirm your mail address.",
+    "change": "Change address",
+    "address": "Your mail address",
+    "addressHint": "Not the address of your e-reader: that one only gets books.",
+    "send": "Send code",
+    "sent": "We sent a code to {{address}}. It is valid for 30 minutes.",
+    "code": "Code from the mail",
+    "confirm": "Confirm",
+    "errors": {
+      "address": "This is not a mail address.",
+      "eReader": "This is the address of an e-reader. Enter one where you read mail.",
+      "tooManyCodes": "Too many codes were sent. Try again in an hour.",
+      "notSent": "The mail was not sent. Check the address or try again later.",
+      "wrongCode": "The code is wrong.",
+      "codeExpired": "The code is not valid any more. Send a new one.",
+      "off": "This library sends no mail at the moment."
+    }
+  },
+  "unsubscribe": {
+    "title": "Stop mail about new books?",
+    "hint": "{{title}} will send you no more mails about new books. You keep following your authors and series.",
+    "stop": "Stop these mails",
+    "done": "No more mails",
+    "doneHint": "You can switch them on again in the settings of {{title}}.",
+    "unknown": "This link is not valid any more. You can switch the mails off in the settings.",
+    "failed": "That did not work. Try again.",
+    "settings": "To the settings"
   }
 }

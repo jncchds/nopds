@@ -312,3 +312,17 @@ export interface AdminUser {
 }
 
 export interface DirListing { path: string; parent?: string; entries: { name: string; path: string }[] }
+
+export type FollowKind = 'author' | 'series'
+
+/** `target`: id of the author or series; missing while there is no book of it. */
+export interface Follow { id: number; kind: FollowKind; name: string; target?: number; books: number }
+
+/** `upTo` goes back to the server when the user has seen the books. */
+export interface UnseenNews { count: number; upTo: number; books: number[] }
+
+/** A way to be told that the server doesn't offer is missing. */
+export interface Notices {
+  telegram?: { on: boolean; linked: boolean; blocked: boolean; name?: string }
+  mail?: { on: boolean; address?: string; newAddress?: string; suggested?: string }
+}

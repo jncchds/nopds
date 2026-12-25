@@ -15,7 +15,7 @@ import { StatusControl } from './StatusControl'
 export interface Selection { ids: ReadonlySet<number>; toggle: (id: number) => void }
 
 /** Cover tile for the grid view. */
-export function BookTile({ book, selection }: { book: BookSummary; selection?: Selection }) {
+export function BookTile({ book, selection, isNew }: { book: BookSummary; selection?: Selection; isNew?: boolean }) {
   const { t } = useTranslation()
   const series = book.series[0]
   const status = book.reading?.status ?? 'none'
@@ -35,6 +35,7 @@ export function BookTile({ book, selection }: { book: BookSummary; selection?: S
             <Lock className="h-3 w-3" />
           </span>
         )}
+        {isNew && <span className={clsx('absolute top-1.5 rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-accent-contrast uppercase', book.upload?.isPrivate ? 'left-8' : 'left-1.5')}>{t('follows.new')}</span>}
         {book.editions > 1 && (
           <span className="absolute top-1.5 right-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] text-white" title={t('book.editions', { count: book.editions })}>
             ×{book.editions}
@@ -68,7 +69,7 @@ export function BookTile({ book, selection }: { book: BookSummary; selection?: S
 }
 
 /** ABook-style list card: cover, title, pills, annotation, actions on the right. */
-export function BookRow({ book, selection }: { book: BookSummary; selection?: Selection }) {
+export function BookRow({ book, selection, isNew }: { book: BookSummary; selection?: Selection; isNew?: boolean }) {
   const { t } = useTranslation()
   const readable = useReadable()
   const status = book.reading?.status ?? 'none'
@@ -98,6 +99,7 @@ export function BookRow({ book, selection }: { book: BookSummary; selection?: Se
           ))}
         </div>
         <div className="mb-1.5 flex flex-wrap gap-1.5">
+          {isNew && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-contrast">{t('follows.new')}</span>}
           {status !== 'none' && (
             <span className={clsx('font-semibold', status === 'finished' ? 'pill-leaf' : 'chip')}>
               {t(`status.${status}`)}
@@ -131,16 +133,16 @@ export function BookRow({ book, selection }: { book: BookSummary; selection?: Se
   )
 }
 
-export function BookGrid({ books, mode, selection }: { books: BookSummary[]; mode?: 'list' | 'grid'; selection?: Selection }) {
+export function BookGrid({ books, mode, selection, fresh }: { books: BookSummary[]; mode?: 'list' | 'grid'; selection?: Selection; fresh?: ReadonlySet<number> }) {
   const [stored] = useViewMode()
   const view = mode ?? stored
   return view === 'grid' ? (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-6">
-      {books.map((b) => <BookTile key={b.id} book={b} selection={selection} />)}
+      {books.map((b) => <BookTile key={b.id} book={b} selection={selection} isNew={fresh?.has(b.id)} />)}
     </div>
   ) : (
     <div className="flex flex-col gap-3">
-      {books.map((b) => <BookRow key={b.id} book={b} selection={selection} />)}
+      {books.map((b) => <BookRow key={b.id} book={b} selection={selection} isNew={fresh?.has(b.id)} />)}
     </div>
   )
 }

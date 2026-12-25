@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Nopds.Infrastructure.Follows;
 
 namespace Nopds.Mail;
 
@@ -15,6 +16,9 @@ public static class DependencyInjection
             .AddSingleton(new MailTimeouts())
             .AddSingleton<Mailer>()
             .AddSingleton<BookMailer>()
+            .AddSingleton<INoticeChannel, MailNotices>()
+            .AddSingleton<NoticeAddressLimits>()
+            .AddScoped<NoticeAddresses>()
             .AddHostedService<BookMailWorker>();
     }
 }

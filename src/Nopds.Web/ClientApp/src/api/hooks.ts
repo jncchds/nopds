@@ -52,6 +52,8 @@ export interface BookFilter {
   shelf?: boolean
   status?: ReadingStatus
   onShelf?: number
+  /** New books of what the user follows. */
+  news?: boolean
   /** Instead of the library chosen in the sidebar; undefined for all of them. */
   library?: number
   /** Ask for the number of books found; comes with the first page. */

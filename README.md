@@ -44,6 +44,7 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; search by words from title, author and series in any order, forgiving typos (the same on the web, in OPDS and in the Telegram bot); language and format filters
 - **Read status** for every book (want to read, reading, finished), set by hand or by reading on the web and in KOReader, with "continue reading" on the home page
 - Private **shelves** you name and order yourself, with any book on any number of them; the history of opened and downloaded books keeps itself
+- **Follow** authors and series: new books are listed for you on the web and in OPDS, and if you want the Telegram bot or a mail tells you, one message for all of them
 - UI in **Ukrainian, English, Polish, German**, following the system language by default (Russian and Belarusian fall back to Ukrainian, others to English)
 - Light and dark themes, installable **PWA** with offline covers and recently opened books (PDFs up to 5 MB)
 - Admin: libraries (with a server folder picker), scans, settings, users with per-library access, logs
@@ -95,6 +96,21 @@ Set a status or put a book on shelves from its page or card. Reading changes the
 Up to 100 shelves with 5000 books each. Statuses and shelves are visible only to their owner; books you lose access to
 disappear from them and return with the access. In OPDS they are under **My shelves** (`/opds/shelves/`, `/opds/v2/shelves/`)
 for signed-in readers and personal feed links. In the Telegram bot, a book's card has a button for "want to read".
+
+### Following authors and series
+
+Press **Follow** on the page of an author or series, or in the Telegram bot. **Following** then lists the books that came in
+since, with a count until you have seen them; OPDS has the same list under **My shelves**. Up to 500 per user, visible only to
+their owner.
+
+- New is a book you can see, added after you started to follow. Moved, renamed, changed or returning files are not new, nor is
+  another copy or format of a book you had already.
+- When a correction adds an author you follow to a book, that is new only if the book itself came in after you started to
+  follow and in the last 7 days. The same goes for a private upload made public. When a correction replaces an author or
+  series by another name, you follow the new name too.
+- Under **Settings** you can choose to be told by Telegram (linked accounts), by mail, or both; both are off at first. The mail
+  goes to an address you confirm with a code, at most once a day, and has a link that stops it without signing in.
+- Mails need **Address of this library** in the mail settings, as their links lead there.
 
 ### Shortcuts in the web reader
 

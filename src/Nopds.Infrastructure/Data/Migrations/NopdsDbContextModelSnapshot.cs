@@ -603,6 +603,131 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.ToTable("catalogs", (string)null);
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.Follow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("key");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_follows");
+
+                    b.HasIndex("Kind", "Key")
+                        .HasDatabaseName("ix_follows_kind_key");
+
+                    b.HasIndex("UserId", "Kind", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_follows_user_id_kind_key");
+
+                    b.ToTable("follows", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowKnown", b =>
+                {
+                    b.Property<long>("FollowId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("follow_id");
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<long>("Work")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work");
+
+                    b.Property<string>("ContentKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_key");
+
+                    b.Property<short>("State")
+                        .HasColumnType("smallint")
+                        .HasColumnName("state");
+
+                    b.HasKey("FollowId", "BookId", "Work")
+                        .HasName("pk_follow_known");
+
+                    b.ToTable("follow_known", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowNews", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("book_id");
+
+                    b.Property<DateTimeOffset>("FoundAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("found_at");
+
+                    b.Property<bool>("MailPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mail_pending");
+
+                    b.Property<bool>("TelegramPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telegram_pending");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<long>("Work")
+                        .HasColumnType("bigint")
+                        .HasColumnName("work");
+
+                    b.HasKey("Id")
+                        .HasName("pk_follow_news");
+
+                    b.HasIndex("UserId", "BookId")
+                        .HasDatabaseName("ix_follow_news_user_id_book_id");
+
+                    b.HasIndex("UserId", "Work")
+                        .IsUnique()
+                        .HasDatabaseName("ix_follow_news_user_id_work");
+
+                    b.ToTable("follow_news", (string)null);
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.Genre", b =>
                 {
                     b.Property<int>("Id")
@@ -775,6 +900,95 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_libraries_name");
 
                     b.ToTable("libraries", (string)null);
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.NoticeSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("CodeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("code_expires_at");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<int>("CodeTries")
+                        .HasColumnType("integer")
+                        .HasColumnName("code_tries");
+
+                    b.Property<string>("Lang")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("lang");
+
+                    b.Property<bool>("Mail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mail");
+
+                    b.Property<string>("MailAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("mail_address");
+
+                    b.Property<int>("MailFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("mail_failures");
+
+                    b.Property<DateTimeOffset?>("MailRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mail_retry_at");
+
+                    b.Property<DateTimeOffset?>("MailSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mail_sent_at");
+
+                    b.Property<string>("NewAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("new_address");
+
+                    b.Property<long>("SeenUpTo")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seen_up_to");
+
+                    b.Property<bool>("Telegram")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telegram");
+
+                    b.Property<bool>("TelegramBlocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("telegram_blocked");
+
+                    b.Property<int>("TelegramFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("telegram_failures");
+
+                    b.Property<DateTimeOffset?>("TelegramRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("telegram_retry_at");
+
+                    b.Property<DateTimeOffset?>("TelegramSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("telegram_sent_at");
+
+                    b.Property<string>("UnsubscribeToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("unsubscribe_token");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_notice_settings");
+
+                    b.HasIndex("UnsubscribeToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notice_settings_unsubscribe_token");
+
+                    b.ToTable("notice_settings", (string)null);
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.ReadingState", b =>
@@ -1398,6 +1612,36 @@ namespace Nopds.Infrastructure.Data.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("Nopds.Domain.Entities.Follow", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_follows_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowKnown", b =>
+                {
+                    b.HasOne("Nopds.Domain.Entities.Follow", null)
+                        .WithMany()
+                        .HasForeignKey("FollowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_follow_known_follows_follow_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.FollowNews", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_follow_news_users_user_id");
+                });
+
             modelBuilder.Entity("Nopds.Domain.Entities.KoreaderProgress", b =>
                 {
                     b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
@@ -1406,6 +1650,16 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_koreader_progress_users_user_id");
+                });
+
+            modelBuilder.Entity("Nopds.Domain.Entities.NoticeSettings", b =>
+                {
+                    b.HasOne("Nopds.Infrastructure.Identity.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Nopds.Domain.Entities.NoticeSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notice_settings_users_user_id");
                 });
 
             modelBuilder.Entity("Nopds.Domain.Entities.ReadingState", b =>
