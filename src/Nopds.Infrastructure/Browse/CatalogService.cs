@@ -265,6 +265,12 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
         return page.Items.FirstOrDefault();
     }
 
+    public Task<bool> CanSeeBookAsync(Scope scope, long id, CancellationToken ct = default) => Visible(scope).AnyAsync(b => b.Id == id, ct);
+
+    /// <summary>Visible books whose file has this KOReader document hash (copies of one file share it), oldest first.</summary>
+    public Task<long[]> BooksByKoreaderHashAsync(Scope scope, string hash, CancellationToken ct = default) =>
+        Visible(scope).Where(b => b.KoreaderHash == hash).OrderBy(b => b.Id).Select(b => b.Id).ToArrayAsync(ct);
+
     /// <summary>Loads the entity with its library for file access, honoring the scope.</summary>
     public Task<Book?> BookEntityAsync(Scope scope, long id, CancellationToken ct = default) =>
         Visible(scope).Include(b => b.Library).Include(b => b.Authors.OrderBy(a => a.Position)).ThenInclude(a => a.Author)

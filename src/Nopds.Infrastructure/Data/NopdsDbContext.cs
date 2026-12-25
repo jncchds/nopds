@@ -143,6 +143,7 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.HasKey(x => new { x.UserId, x.BookId });
             e.HasIndex(x => new { x.UserId, x.LastOpenedAt });
             e.Property(x => x.Location).HasMaxLength(2048);
+            e.Property(x => x.ProgressSession).HasMaxLength(64);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
         });

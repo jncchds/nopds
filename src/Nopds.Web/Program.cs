@@ -70,6 +70,7 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<SsoAccounts>();
 builder.Services.AddScoped<ScopeFactory>();
 builder.Services.AddScoped<BookFiles>();
+builder.Services.AddScoped<ReadingProgress>();
 builder.Services.AddScoped<Covers>();
 builder.Services.AddScoped<OpdsCatalog>();
 builder.Services.AddNopdsScanner();
