@@ -29,3 +29,5 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T6 merged (618eac8); the user approved the mockup ("Yes, build it"). HTML pages now carry a Content-Security-Policy (SecurityHeaders.cs): nothing from other origins, no inline scripts. Not tried: real phones (long press), Safari, Firefox, CBZ, DOCX and right-to-left books in the reader: T9 opens the last three.
 - 2026-12-25: T7 started. It waits for the user's OK on a mockup.
 - 2026-12-25: T7 scope grew: the user asked for a Google account (OAuth) as an alternative to SMTP settings ("yes, I want Google OAuth as alternative to SMTP settings"). T8 uses Nopds.Mail (Mailer.Available / Mailer.SendAsync) for both ways.
+- 2026-12-25: T7 merged (31f4633); the user approved both mockups. For T9: backup docs must name the Data Protection keys too (without them the mail password and Google connection must be entered again). Not tried: real Google, Gmail, Amazon, Telegram; the steps are in the README.
+- 2026-12-25: T8 started. It waits for the user's OK on a mockup.
