@@ -95,6 +95,7 @@ public class EditTests(EditFixture app) : IClassFixture<EditFixture>
         Assert.Equal("de", form.GetProperty("values").GetProperty("lang").GetString());
 
         // Removed from the catalog altogether, then back as a new book.
+        File.WriteAllText(Path.Combine(folder, "notes.md"), "A folder without any file counts as a drive that is away.");
         var bytes = File.ReadAllBytes(path);
         File.Delete(path);
         Assert.Equal(1, (await AppFixture.ScanAsync(app.Admin, lib)).GetProperty("booksDeleted").GetInt32());

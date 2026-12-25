@@ -23,7 +23,7 @@ export function BookTile({ book, selection, isNew }: { book: BookSummary; select
   return (
     <div className="group relative min-w-0" title={book.title}>
       <div className="relative transition-transform duration-200 group-hover:-translate-y-0.5">
-        <Link to={`/book/${book.id}`} className="block" tabIndex={-1} aria-hidden><Cover book={book} /></Link>
+        <Link to={`/book/${book.id}`} className="block" tabIndex={-1} aria-hidden><Cover book={book} labelled={isNew || book.upload?.isPrivate || book.editions > 1} /></Link>
         {status !== 'none' && (
           <span className="pointer-events-none absolute bottom-2 left-1.5 max-w-[calc(100%-3rem)] truncate rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
             {status === 'finished' && '✓ '}

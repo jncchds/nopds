@@ -4,11 +4,13 @@ import { useMediaBase } from '../auth/AuthContext'
 import type { BookSummary } from '../api/types'
 
 /** Book cover (lazy, cached by the browser/service worker) with a generated placeholder. */
-export function Cover({ book, size = 'thumb', className, compact, src }: {
+export function Cover({ book, size = 'thumb', className, compact, labelled, src }: {
   book: Pick<BookSummary, 'id' | 'title' | 'cover' | 'coverVersion' | 'format' | 'authors'>
   size?: 'thumb' | 'cover'
   className?: string
   compact?: boolean
+  /** Labels lie over the top of the cover; the placeholder's title starts below them. */
+  labelled?: boolean
   /** Another image than the book's current cover; null for the placeholder. */
   src?: string | null
 }) {
@@ -41,7 +43,7 @@ export function Cover({ book, size = 'thumb', className, compact, src }: {
       )}
       {failed && !compact && (
         <div
-          className="flex h-full w-full flex-col justify-between p-2.5 text-white"
+          className={clsx('flex h-full w-full flex-col justify-between p-2.5 text-white', labelled && 'pt-8')}
           style={{ background: `linear-gradient(160deg, hsl(${hue} 35% 38%), hsl(${(hue + 40) % 360} 40% 22%))` }}
         >
           <span className="line-clamp-5 text-sm leading-snug font-semibold">{book.title}</span>
