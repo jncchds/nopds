@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nopds.Infrastructure.Data;
 using Nopds.Infrastructure.Settings;
@@ -27,10 +28,17 @@ public sealed class MailFixture : AppFixture
     public int Library { get; private set; }
     private readonly SemaphoreSlim _once = new(1);
 
-    protected override void Configure(IWebHostBuilder builder) => builder.ConfigureTestServices(s => s.AddSingleton(new MailTimeouts
+    internal FakeGoogle Google { get; } = new();
+
+    protected override void Configure(IWebHostBuilder builder) => builder.ConfigureTestServices(s =>
     {
-        SignIn = TimeSpan.FromSeconds(2), Stall = TimeSpan.FromSeconds(2), Total = TimeSpan.FromSeconds(10), Test = TimeSpan.FromSeconds(3),
-    }));
+        s.AddSingleton(new MailTimeouts
+        {
+            SignIn = TimeSpan.FromSeconds(2), Stall = TimeSpan.FromSeconds(2), Total = TimeSpan.FromSeconds(10), Test = TimeSpan.FromSeconds(3),
+        });
+        s.AddSingleton<ILoggerFactory>(new LoggerFactory([_log], new LoggerFilterOptions { MinLevel = LogLevel.Debug }));
+        s.AddHttpClient(GoogleMail.ClientName).ConfigurePrimaryHttpMessageHandler(() => Google);
+    });
 
     public async Task PrepareAsync()
     {
@@ -38,6 +46,7 @@ public sealed class MailFixture : AppFixture
         try
         {
             Smtp.Reset();
+            Google.Reset();
             if (Library != 0)
             {
                 return;
@@ -96,16 +105,37 @@ public sealed class MailFixture : AppFixture
         return web;
     }
 
-    public string Logs()
+    /// <summary>What this app logged. Not read from its log file: Serilog's logger is shared by all apps of the process, which run side by side in tests.</summary>
+    public string Logs() => string.Join('\n', _log.Lines);
+
+    private readonly LogCapture _log = new();
+
+    /// <summary>Takes what the shipped settings would write to the log, and debug lines of the app's own code.</summary>
+    private sealed class LogCapture : ILoggerProvider
     {
-        var all = new StringBuilder();
-        foreach (var f in Directory.GetFiles(Path.Combine(Root, "data", "logs")))
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) =>
+            new Writer(Lines, categoryName.StartsWith("Microsoft", StringComparison.Ordinal) || categoryName.StartsWith("System", StringComparison.Ordinal) ? LogLevel.Warning : LogLevel.Debug);
+
+        public void Dispose()
         {
-            using var reader = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-            all.Append(reader.ReadToEnd());
         }
 
-        return all.ToString();
+        private sealed class Writer(System.Collections.Concurrent.ConcurrentQueue<string> lines, LogLevel from) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= from;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (IsEnabled(logLevel))
+                {
+                    lines.Enqueue(formatter(state, exception) + exception);
+                }
+            }
+        }
     }
 
     public override async Task DisposeAsync()
@@ -115,15 +145,157 @@ public sealed class MailFixture : AppFixture
     }
 }
 
-/// <summary>Mail settings and sending books to e-readers. No test talks to a real mail server.</summary>
-public class MailTests(MailFixture app) : IClassFixture<MailFixture>, IAsyncLifetime
+/// <summary>One app for both test classes: they change the same settings, so they run one after the other.</summary>
+[CollectionDefinition(Name)]
+public sealed class MailCollection : ICollectionFixture<MailFixture>
 {
-    private const string Url = "/api/v1/admin/mail";
+    public const string Name = "mail";
+}
+
+/// <summary>What the tests of both ways to send have in common.</summary>
+public abstract class MailTestBase(MailFixture fixture) : IAsyncLifetime
+{
+    protected readonly MailFixture app = fixture;
+
+    protected const string Url = "/api/v1/admin/mail";
 
     public Task InitializeAsync() => app.PrepareAsync();
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    protected object Settings(bool enabled = true, string? password = FakeSmtp.Password, string host = "127.0.0.1", int? port = null, string security = "none",
+        string sender = "library@example.org", string senderName = "Home library", int size = 25, bool remove = false) =>
+        new
+        {
+            enabled, host, port = port ?? app.Smtp.Port, security, userName = FakeSmtp.User, password, removePassword = remove, senderAddress = sender, senderName, maxAttachmentMb = size,
+        };
+
+    protected Task TurnOnAsync(int size = 25) => SaveOkAsync(Settings(size: size));
+
+    protected async Task SaveOkAsync(object settings)
+    {
+        var res = await app.Admin.PutAsJsonAsync(Url, settings);
+        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
+    }
+
+    protected async Task RefusedAsync(object settings, string code)
+    {
+        var res = await app.Admin.PutAsJsonAsync(Url, settings);
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal(code, Text(await res.Content.ReadFromJsonAsync<JsonElement>(AppFixture.Json), "code"));
+    }
+
+    protected async Task<JsonElement> TestAsync(object? mail)
+    {
+        var res = await app.Admin.PostAsJsonAsync(Url + "/test", new { to = "admin@example.org", mail });
+        res.EnsureSuccessStatusCode();
+        return await res.Content.ReadFromJsonAsync<JsonElement>(AppFixture.Json);
+    }
+
+    /// <summary>What is stored was encrypted with a key that is gone, as after a restore without the keys folder.</summary>
+    protected async Task BreakPasswordAsync()
+    {
+        await using var scope = app.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
+        var row = await db.Settings.SingleAsync(s => s.Key == "mail");
+        var stored = JsonSerializer.Deserialize<Dictionary<string, object>>(row.Value)!;
+        stored["protectedPassword"] = "CfDJ8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        row.Value = JsonSerializer.Serialize(stored);
+        await db.SaveChangesAsync();
+        await app.Factory.Services.GetRequiredService<MailStore>().LoadAsync();
+    }
+
+    protected static async Task<JsonElement> SendAsync(HttpClient web, long book)
+    {
+        var res = await web.PostAsync($"/api/v1/books/{book}/send", null);
+        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
+        return await DoneAsync(web, book);
+    }
+
+    protected static async Task<JsonElement> DoneAsync(HttpClient web, long book)
+    {
+        for (var i = 0; i < 400; i++)
+        {
+            var mail = (await GetAsync(web, $"/api/v1/books/{book}/send")).GetProperty("mail");
+            if (Text(mail, "state") is "sent" or "failed")
+            {
+                return mail;
+            }
+
+            await Task.Delay(50);
+        }
+
+        throw new TimeoutException("The book was neither sent nor refused");
+    }
+
+    protected static async Task<JsonElement> NotSentAsync(HttpClient web, long book, HttpStatusCode status, string code)
+    {
+        var res = await web.PostAsync($"/api/v1/books/{book}/send", null);
+        Assert.Equal(status, res.StatusCode);
+        var answer = await res.Content.ReadFromJsonAsync<JsonElement>(AppFixture.Json);
+        Assert.Equal(code, Text(answer, "code"));
+        return answer;
+    }
+
+    protected static Task<JsonElement> GetAsync(HttpClient web, string url) => web.GetFromJsonAsync<JsonElement>(url, AppFixture.Json);
+
+    protected static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetString() : null;
+
+    protected async Task<string> CardAsync(string user, long book) => Assert.Single(await PressAsync(user, $"b:{book}", messages: 1));
+
+    /// <summary>Presses a button in the bot as the user; returns the bodies of the messages the bot sends.</summary>
+    protected async Task<string[]> PressAsync(string user, string data, int messages)
+    {
+        var services = app.Factory.Services;
+        long telegram;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
+            var row = await db.Users.SingleAsync(u => u.UserName == user);
+            telegram = row.TelegramUserId ??= Random.Shared.NextInt64(1, 1L << 40);
+            await db.SaveChangesAsync();
+        }
+
+        using var api = new FakeTelegram();
+        var bot = new TelegramBotClient("1:" + new string('x', 35), new HttpClient(api));
+        var handler = new BotUpdateHandler(services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<SettingsStore>(), new TelegramLinks(), NullLogger<BotUpdateHandler>.Instance);
+        var chat = new Chat { Id = 5, Type = global::Telegram.Bot.Types.Enums.ChatType.Private };
+        await handler.HandleUpdateAsync(bot, new Update
+        {
+            CallbackQuery = new CallbackQuery { Id = "1", From = new User { Id = telegram, FirstName = "T", LanguageCode = "en" }, Data = data, Message = new Message { Id = 1, Chat = chat } },
+        }, CancellationToken.None);
+        for (var i = 0; i < 400 && api.Messages.Count < messages; i++)
+        {
+            await Task.Delay(50);
+        }
+
+        return [.. api.Messages];
+    }
+
+    private sealed class FakeTelegram : HttpMessageHandler
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var message = request.RequestUri!.AbsolutePath.EndsWith("sendMessage", StringComparison.OrdinalIgnoreCase);
+            if (message)
+            {
+                Messages.Enqueue(await request.Content!.ReadAsStringAsync(ct));
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(message ? """{"ok":true,"result":{"message_id":2,"date":1,"chat":{"id":5,"type":"private"}}}""" : """{"ok":true,"result":true}""", Encoding.UTF8, "application/json"),
+            };
+        }
+    }
+}
+
+/// <summary>Mail settings and sending books to e-readers. No test talks to a real mail server.</summary>
+[Collection(MailCollection.Name)]
+public class MailTests(MailFixture fixture) : MailTestBase(fixture)
+{
     [Fact]
     public async Task An_epub_arrives_as_it_is_and_an_fb2_as_epub()
     {
@@ -559,135 +731,5 @@ public class MailTests(MailFixture app) : IClassFixture<MailFixture>, IAsyncLife
     {
         Assert.Equal("ab", MailAddresses.HeaderText("ab🦔", 3));
         Assert.Equal("ab🦔", MailAddresses.HeaderText("ab🦔", 4));
-    }
-
-    // ------------------------------------------------------------------ helpers
-
-    private object Settings(bool enabled = true, string? password = FakeSmtp.Password, string host = "127.0.0.1", int? port = null, string security = "none",
-        string sender = "library@example.org", string senderName = "Home library", int size = 25, bool remove = false) =>
-        new
-        {
-            enabled, host, port = port ?? app.Smtp.Port, security, userName = FakeSmtp.User, password, removePassword = remove, senderAddress = sender, senderName, maxAttachmentMb = size,
-        };
-
-    private Task TurnOnAsync(int size = 25) => SaveOkAsync(Settings(size: size));
-
-    private async Task SaveOkAsync(object settings)
-    {
-        var res = await app.Admin.PutAsJsonAsync(Url, settings);
-        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
-    }
-
-    private async Task RefusedAsync(object settings, string code)
-    {
-        var res = await app.Admin.PutAsJsonAsync(Url, settings);
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-        Assert.Equal(code, Text(await res.Content.ReadFromJsonAsync<JsonElement>(AppFixture.Json), "code"));
-    }
-
-    private async Task<JsonElement> TestAsync(object? mail)
-    {
-        var res = await app.Admin.PostAsJsonAsync(Url + "/test", new { to = "admin@example.org", mail });
-        res.EnsureSuccessStatusCode();
-        return await res.Content.ReadFromJsonAsync<JsonElement>(AppFixture.Json);
-    }
-
-    /// <summary>What is stored was encrypted with a key that is gone, as after a restore without the keys folder.</summary>
-    private async Task BreakPasswordAsync()
-    {
-        await using var scope = app.Factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
-        var row = await db.Settings.SingleAsync(s => s.Key == "mail");
-        var stored = JsonSerializer.Deserialize<Dictionary<string, object>>(row.Value)!;
-        stored["protectedPassword"] = "CfDJ8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-        row.Value = JsonSerializer.Serialize(stored);
-        await db.SaveChangesAsync();
-        await app.Factory.Services.GetRequiredService<MailStore>().LoadAsync();
-    }
-
-    private static async Task<JsonElement> SendAsync(HttpClient web, long book)
-    {
-        var res = await web.PostAsync($"/api/v1/books/{book}/send", null);
-        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
-        return await DoneAsync(web, book);
-    }
-
-    private static async Task<JsonElement> DoneAsync(HttpClient web, long book)
-    {
-        for (var i = 0; i < 400; i++)
-        {
-            var mail = (await GetAsync(web, $"/api/v1/books/{book}/send")).GetProperty("mail");
-            if (Text(mail, "state") is "sent" or "failed")
-            {
-                return mail;
-            }
-
-            await Task.Delay(50);
-        }
-
-        throw new TimeoutException("The book was neither sent nor refused");
-    }
-
-    private static async Task<JsonElement> NotSentAsync(HttpClient web, long book, HttpStatusCode status, string code)
-    {
-        var res = await web.PostAsync($"/api/v1/books/{book}/send", null);
-        Assert.Equal(status, res.StatusCode);
-        var answer = await res.Content.ReadFromJsonAsync<JsonElement>(AppFixture.Json);
-        Assert.Equal(code, Text(answer, "code"));
-        return answer;
-    }
-
-    private static Task<JsonElement> GetAsync(HttpClient web, string url) => web.GetFromJsonAsync<JsonElement>(url, AppFixture.Json);
-
-    private static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetString() : null;
-
-    private async Task<string> CardAsync(string user, long book) => Assert.Single(await PressAsync(user, $"b:{book}", messages: 1));
-
-    /// <summary>Presses a button in the bot as the user; returns the bodies of the messages the bot sends.</summary>
-    private async Task<string[]> PressAsync(string user, string data, int messages)
-    {
-        var services = app.Factory.Services;
-        long telegram;
-        await using (var scope = services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
-            var row = await db.Users.SingleAsync(u => u.UserName == user);
-            telegram = row.TelegramUserId ??= Random.Shared.NextInt64(1, 1L << 40);
-            await db.SaveChangesAsync();
-        }
-
-        using var api = new FakeTelegram();
-        var bot = new TelegramBotClient("1:" + new string('x', 35), new HttpClient(api));
-        var handler = new BotUpdateHandler(services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<SettingsStore>(), new TelegramLinks(), NullLogger<BotUpdateHandler>.Instance);
-        var chat = new Chat { Id = 5, Type = global::Telegram.Bot.Types.Enums.ChatType.Private };
-        await handler.HandleUpdateAsync(bot, new Update
-        {
-            CallbackQuery = new CallbackQuery { Id = "1", From = new User { Id = telegram, FirstName = "T", LanguageCode = "en" }, Data = data, Message = new Message { Id = 1, Chat = chat } },
-        }, CancellationToken.None);
-        for (var i = 0; i < 400 && api.Messages.Count < messages; i++)
-        {
-            await Task.Delay(50);
-        }
-
-        return [.. api.Messages];
-    }
-
-    private sealed class FakeTelegram : HttpMessageHandler
-    {
-        public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            var message = request.RequestUri!.AbsolutePath.EndsWith("sendMessage", StringComparison.OrdinalIgnoreCase);
-            if (message)
-            {
-                Messages.Enqueue(await request.Content!.ReadAsStringAsync(ct));
-            }
-
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(message ? """{"ok":true,"result":{"message_id":2,"date":1,"chat":{"id":5,"type":"private"}}}""" : """{"ok":true,"result":true}""", Encoding.UTF8, "application/json"),
-            };
-        }
     }
 }

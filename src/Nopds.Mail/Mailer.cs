@@ -80,7 +80,7 @@ public sealed record MailTimeouts
 /// Sends one mail and says what became of it. It talks to the server right away, so call it from background work,
 /// not from a request; <see cref="BookMailer"/> has the queue for books.
 /// </summary>
-public sealed class Mailer(MailStore store, SettingsStore settings, MailTimeouts timeouts, ILogger<Mailer> log)
+public sealed class Mailer(MailStore store, SettingsStore settings, GoogleMail google, MailTimeouts timeouts, ILogger<Mailer> log)
 {
     /// <summary>True while mail is set up and switched on.</summary>
     public bool Available => store.Current.Configured;
@@ -106,6 +106,36 @@ public sealed class Mailer(MailStore store, SettingsStore settings, MailTimeouts
         using var step = CancellationTokenSource.CreateLinkedTokenSource(overall.Token);
         step.CancelAfter(timeouts.SignIn);
 
+        try
+        {
+            using var message = Compose(current, mail);
+            void Moved() => step.CancelAfter(timeouts.Stall);
+            var result = current.Provider == MailProvider.Google
+                ? await google.SendAsync(current, message, Moved, step.Token)
+                : await SmtpAsync(current, mail, message, Moved, step);
+            if (!result.Sent)
+            {
+                result = result with { Detail = Clean(result.Detail, current) };
+                log.LogWarning("Mail not sent: {Failure} {Detail}", result.Failure, result.Detail);
+            }
+
+            return result;
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(ct);
+        }
+        catch (Exception ex)
+        {
+            // Not the exception itself: its text may come from the server.
+            var failure = step.IsCancellationRequested ? MailFailure.Timeout : MailFailure.Error;
+            log.LogWarning("Mail not sent: {Failure} ({Error})", failure, ex.GetType().Name);
+            return new MailResult(failure);
+        }
+    }
+
+    private async Task<MailResult> SmtpAsync(MailSettings current, OutgoingMail mail, MimeMessage message, Action moved, CancellationTokenSource step)
+    {
         string? certificate = null;
         var stage = MailFailure.Connect;
         try
@@ -145,12 +175,11 @@ public sealed class Mailer(MailStore store, SettingsStore settings, MailTimeouts
                 }
             }
 
-            using var message = Compose(current, mail);
-            step.CancelAfter(timeouts.Stall);
-            var answer = await client.SendAsync(new SendRequest(message) { TransferProgress = new Progress(() => step.CancelAfter(timeouts.Stall)) }, step.Token);
+            moved();
+            var answer = await client.SendAsync(new SendRequest(message) { TransferProgress = new Progress(moved) }, step.Token);
             if (answer.AcceptedRecipients.Count == 0)
             {
-                return new MailResult(MailFailure.Recipient, Clean(answer.ResponseText, current));
+                return new MailResult(MailFailure.Recipient, answer.ResponseText);
             }
 
             try
@@ -166,17 +195,9 @@ public sealed class Mailer(MailStore store, SettingsStore settings, MailTimeouts
 
             return new MailResult();
         }
-        catch (Exception) when (ct.IsCancellationRequested)
+        catch (Exception ex) when (!step.IsCancellationRequested)
         {
-            throw new OperationCanceledException(ct);
-        }
-        catch (Exception ex)
-        {
-            var result = step.IsCancellationRequested ? new MailResult(MailFailure.Timeout) : Explain(ex, stage, certificate);
-            result = result with { Detail = Clean(result.Detail, current) };
-            // Not the exception itself: its text comes from the server and is cleaned above.
-            log.LogWarning("Mail not sent: {Failure} ({Error}) {Detail}", result.Failure, ex.GetType().Name, result.Detail);
-            return result;
+            return Explain(ex, stage, certificate);
         }
     }
 
@@ -244,7 +265,7 @@ public sealed class Mailer(MailStore store, SettingsStore settings, MailTimeouts
         return parts.Count > 0 ? string.Join(", ", parts) : errors.ToString();
     }
 
-    /// <summary>One short line. A server could answer with what it was sent, so an answer with the password in it is dropped.</summary>
+    /// <summary>One short line. A server could answer with what it was sent, so an answer with a secret in it is dropped.</summary>
     internal static string? Clean(string? detail, MailSettings current)
     {
         if (string.IsNullOrWhiteSpace(detail))
@@ -252,13 +273,15 @@ public sealed class Mailer(MailStore store, SettingsStore settings, MailTimeouts
             return null;
         }
 
+        var secrets = new List<string?> { current.GoogleClientSecret, current.GoogleRefreshToken };
         if (current.Password is { Length: > 0 } password)
         {
-            var secrets = new[] { password, Base64(password), Base64($"\0{current.UserName}\0{password}") };
-            if (secrets.Any(s => detail.Contains(s, StringComparison.OrdinalIgnoreCase)))
-            {
-                return null;
-            }
+            secrets.AddRange([password, Base64(password), Base64($"\0{current.UserName}\0{password}")]);
+        }
+
+        if (secrets.Any(s => !string.IsNullOrEmpty(s) && detail.Contains(s, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
         }
 
         return MailAddresses.HeaderText(detail, 300);

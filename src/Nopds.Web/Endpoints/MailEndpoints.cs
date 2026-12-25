@@ -14,7 +14,8 @@ public static class MailEndpoints
 {
     /// <param name="Configured">Everything needed is there and mail is switched on.</param>
     public sealed record MailDto(bool Enabled, string Host, int Port, MailSecurity Security, string UserName, PasswordState PasswordState, string SenderAddress, string SenderName,
-        int MaxAttachmentMb, bool Configured);
+        int MaxAttachmentMb, bool Configured, MailProvider Provider, string GoogleClientId, PasswordState GoogleSecretState, GoogleState GoogleState, string GoogleAccount,
+        string PublicUrl, string GoogleCallbackPath);
 
     public sealed record MailTest(string? To, MailInput? Mail);
 
@@ -27,6 +28,8 @@ public static class MailEndpoints
     /// <param name="Size">Size of the attachment; unknown while the book is not converted yet.</param>
     /// <param name="Mail">The last time the user sent this book.</param>
     public sealed record SendDto(string Format, long? Size, long Limit, string? Address, BookMail? Mail);
+
+    private const string GoogleCookie = "nopds_google";
 
     public static void MapMailEndpoints(this IEndpointRouteBuilder api)
     {
@@ -66,6 +69,44 @@ public static class MailEndpoints
                 new OutgoingMail(to, ServerStrings.Format(scopes.Language, "mail.test.subject", title), ServerStrings.Format(scopes.Language, "mail.test", title)), ct);
             return Results.Ok(new { result.Sent, result.Failure, result.Detail });
         });
+
+        admin.MapPost("/google", (GoogleMail google, CurrentUser user, HttpContext http) =>
+        {
+            var browser = GoogleMail.NewSecret();
+            if (google.Start(user.Id!.Value, browser) is not { } url)
+            {
+                return Refuse(MailInputError.GoogleClient);
+            }
+
+            http.Response.Cookies.Append(GoogleCookie, browser, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = http.Request.IsHttps,
+                // Lax: the browser comes back from Google's site.
+                SameSite = SameSiteMode.Lax,
+                Path = GoogleMail.CallbackPath,
+                MaxAge = TimeSpan.FromMinutes(10),
+                IsEssential = true,
+            });
+            return Results.Ok(new { url });
+        });
+
+        admin.MapDelete("/google", async (GoogleMail google, MailStore store, CancellationToken ct) =>
+        {
+            var revoked = await google.DisconnectAsync(ct);
+            return Results.Ok(new { revoked, mail = ToDto(store.Current) });
+        });
+
+        // Google sends the browser here, without the app's token: the one-time state and the cookie stand for the admin who started.
+        api.MapGet("/admin/mail/google/callback", async (string? state, string? code, string? error, HttpContext http, GoogleMail google, NopdsDbContext db, CancellationToken ct) =>
+        {
+            var browser = http.Request.Cookies[GoogleCookie];
+            http.Response.Cookies.Delete(GoogleCookie, new CookieOptions { Path = GoogleMail.CallbackPath });
+            http.Response.Headers.CacheControl = "no-store";
+            var result = await google.FinishAsync(state, browser, code, error,
+                async id => await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct) is { IsAdmin: true } u && u.CanSignIn(DateTimeOffset.UtcNow), ct);
+            return Results.Redirect("/admin/settings?google=" + System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(result.ToString()) + "#mail");
+        }).AllowAnonymous();
 
         var me = api.MapGroup("/me/ereader").RequireAuthorization(Policies.User).AddEndpointFilter(OnlyWithMail);
 
@@ -146,11 +187,16 @@ public static class MailEndpoints
             MailInputError.AttachmentSize => $"The attachment size must be between 1 and {MailSettings.MaxAttachmentMbLimit} MB.",
             MailInputError.Security => "Unknown security.",
             MailInputError.Password => "Enter the password.",
+            MailInputError.GoogleClient => "Enter the client ID.",
+            MailInputError.GoogleSecret => "Enter the client secret.",
+            MailInputError.PublicUrl => "Google only returns to an https address with a domain name, or to localhost.",
+            MailInputError.GoogleConnection => "Connect the Google account first.",
             _ => "The server changed: enter the password again.",
         },
         code = error,
     });
 
     private static MailDto ToDto(MailSettings s) =>
-        new(s.Enabled, s.Host, s.Port, s.Security, s.UserName, s.PasswordState, s.SenderAddress, s.SenderName, s.MaxAttachmentMb, s.Configured);
+        new(s.Enabled, s.Host, s.Port, s.Security, s.UserName, s.PasswordState, s.SmtpSender, s.SenderName, s.MaxAttachmentMb, s.Configured,
+            s.Provider, s.GoogleClientId, s.GoogleSecretState, s.GoogleState, s.GoogleAccount, s.PublicUrl, GoogleMail.CallbackPath);
 }

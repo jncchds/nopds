@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Mockup of mail settings and Send to e-reader (T7). Tokens are copied from ClientApp/src/index.css. ?view=admin|settings|book|states, &dark for the dark theme. -->
+<!-- Mockup of mail settings and Send to e-reader (T7). Tokens are copied from ClientApp/src/index.css. ?view=admin|google|settings|book|states, &dark for the dark theme. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -36,6 +36,8 @@ h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1rem;margin:0;font-weight:600}
 .test{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
 .line{display:flex;gap:8px;align-items:flex-start;margin-top:10px}.line svg{margin-top:2px}
 .ok{color:var(--success)}.bad{color:var(--danger)}
+.seg{display:flex;margin-top:10px}.seg .btn{padding-left:8px;padding-right:8px;font-size:13.5px}.grid>.f{min-width:0}.seg .btn{border-color:var(--border);font-weight:500}.seg .btn:first-child{border-radius:6px 0 0 6px}.seg .btn:last-child{border-radius:0 6px 6px 0;margin-left:-1px}.seg .sel{border-color:var(--accent);color:var(--accent);background:var(--faint);font-weight:600}
+ol{margin:6px 0 0;padding-left:20px}ol li{margin:4px 0}
 .note{border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-top:14px;background:var(--input)}
 .note code{font:600 13px ui-monospace,monospace;color:var(--text)}
 .link{color:var(--accent)}
@@ -77,6 +79,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   <div class="head"><h2>Mail</h2><span class="pill">Ready to send</span></div>
   <p class="muted" style="margin:0 0 10px">With a mail server set up, users can send books to their Kindle or another e-reader. Without one, nothing about it is shown to them.</p>
   <div class="tog"><span class="box">✓</span><b style="font-weight:500">Send mail</b></div>
+  <div class="seg"><span class="btn sel">Mail server (SMTP)</span><span class="btn ">Google account</span></div>
   <div class="grid">
    <div class="f"><span>Server</span><div class="in">smtp.example.org</div></div>
    <div class="grid" style="margin:0">
@@ -98,6 +101,40 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   </div>
  </section>
  <p class="muted small">Both test results are shown together only in this mockup. The other settings and their own Save button stay as they are, above this section.</p>
+</div>
+
+<div class="wrap narrow" data-view="google" hidden>
+ <h1>Administration</h1><p class="muted" style="margin:0 0 20px">Settings</p>
+ <section class="card">
+  <div class="head"><h2>Mail</h2><span class="pill">Ready to send</span></div>
+  <p class="muted" style="margin:0 0 10px">With mail set up, users can send books to their Kindle or another e-reader. Without it, nothing about it is shown to them.</p>
+  <div class="tog"><span class="box">✓</span><b style="font-weight:500">Send mail</b></div>
+  <div class="seg"><span class="btn ">Mail server (SMTP)</span><span class="btn sel">Google account</span></div>
+  <div class="note">
+   <b>Once, at Google</b>
+   <ol class="muted"><li>In the <span class="link">Google Cloud console</span> make a project and turn on the Gmail API.</li><li>Set up the consent screen and publish it. While it is in “Testing”, Google ends the connection after 7 days.</li><li>Make an OAuth client of the type “Web application” with this redirect address:</li></ol>
+   <div class="row" style="align-items:center;margin-top:8px"><code style="overflow-wrap:anywhere;min-width:0;flex:1 1 200px">https://books.example.org/api/v1/admin/mail/google/callback</code><button class="btn ghost">Copy</button></div>
+  </div>
+  <div class="grid">
+   <div class="f"><span>Address of this library</span><div class="in">https://books.example.org</div><small>Google accepts only https with a domain name, or http://localhost.</small></div>
+   <div class="f"><span>Client ID</span><div class="in" style="overflow:hidden;text-overflow:ellipsis;min-width:0">123456-abc.apps.googleusercontent.com</div></div>
+   <div class="f"><span>Client secret</span><div class="in ph">A secret is stored</div><small>Leave empty to keep it.</small></div>
+   <div class="f"><span>Sender name</span><div class="in">Home library</div></div>
+   <div class="f"><span>Largest attachment (MB)</span><div class="in">25</div><small>Amazon takes mails of up to 50 MB. A personal Gmail account sends about 18 MB of book.</small></div>
+  </div>
+  <div class="note" style="margin:0 0 16px">
+   <div class="line ok" style="margin:0"><svg><use href="#check"/></svg><span>Connected as <b>library@gmail.com</b><br><span class="muted small">Users approve this address at Amazon. The library may only send mail with it, not read any.</span></span></div>
+   <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn secondary">Connect another account</button><button class="btn ghost">Disconnect</button></div>
+  </div>
+  <button class="btn primary">Save mail settings</button>
+  <div class="test">
+   <div class="row"><div class="f"><span>Send a test mail to</span><div class="in">admin@example.org</div></div><button class="btn secondary"><svg><use href="#send"/></svg> Send test</button></div>
+  </div>
+ </section>
+ <section class="card"><p class="muted small" style="margin:0 0 10px;font-weight:700">The connection box in its other states</p>
+  <div class="note" style="margin-top:0"><button class="btn primary">Connect Google account</button><p class="muted small" style="margin:8px 0 0">Saves the settings and opens Google's sign-in page.</p></div>
+  <div class="note"><div class="line bad" style="margin:0"><svg><use href="#warn"/></svg><span>Google ended the connection of library@gmail.com, so nobody can send books. Connect it again.</span></div><button class="btn primary" style="margin-top:10px">Connect again</button></div>
+ </section>
 </div>
 
 <div class="wrap narrow" data-view="settings" hidden>

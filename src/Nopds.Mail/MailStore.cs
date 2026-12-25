@@ -26,9 +26,9 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
     {
         await using var scope = scopes.CreateAsyncScope();
         _current = Open(await ReadAsync(scope.ServiceProvider.GetRequiredService<NopdsDbContext>(), ct));
-        if (_current.PasswordState == PasswordState.Unreadable)
+        if (_current.PasswordState == PasswordState.Unreadable || _current.GoogleSecretState == PasswordState.Unreadable)
         {
-            log.LogWarning("The stored mail password can't be read: its Data Protection key is missing. Mail stays off until an admin enters the password again.");
+            log.LogWarning("The stored mail password or Google connection can't be read: its Data Protection key is missing. An admin has to enter it again.");
         }
     }
 
@@ -47,20 +47,7 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
                 return error;
             }
 
-            var json = JsonSerializer.Serialize(merged, Json);
-            var row = await db.Settings.FirstOrDefaultAsync(s => s.Key == Key, ct);
-            if (row is null)
-            {
-                db.Settings.Add(new Setting { Key = Key, Value = json });
-            }
-            else
-            {
-                row.Value = json;
-                row.UpdatedAt = DateTimeOffset.UtcNow;
-            }
-
-            await db.SaveChangesAsync(ct);
-            _current = Open(merged);
+            await WriteAsync(db, merged, ct);
             return null;
         }
         finally
@@ -69,19 +56,95 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
         }
     }
 
+    /// <summary>Stores a connected account; false when the client was changed meanwhile.</summary>
+    internal async Task<bool> ConnectGoogleAsync(string clientId, string refreshToken, string account, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
+            var old = await ReadAsync(db, ct);
+            if (old.GoogleClientId != clientId)
+            {
+                return false;
+            }
+
+            await WriteAsync(db, old with { ProtectedGoogleToken = _protector.Protect(refreshToken), GoogleAccount = account, GoogleExpired = false }, ct);
+            return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>Removes the connection and returns its token.</summary>
+    /// <param name="onlyIf">Leaves it alone when another account was connected meanwhile.</param>
+    internal async Task<string?> DisconnectGoogleAsync(string? onlyIf, bool expired, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<NopdsDbContext>();
+            var old = await ReadAsync(db, ct);
+            var token = Unprotect(old.ProtectedGoogleToken).Value;
+            if (onlyIf is not null && token != onlyIf)
+            {
+                return null;
+            }
+
+            await WriteAsync(db, old with { ProtectedGoogleToken = null, GoogleAccount = expired ? old.GoogleAccount : "", GoogleExpired = expired }, ct);
+            return token;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task WriteAsync(NopdsDbContext db, StoredMailSettings settings, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(settings, Json);
+        var row = await db.Settings.FirstOrDefaultAsync(s => s.Key == Key, ct);
+        if (row is null)
+        {
+            db.Settings.Add(new Setting { Key = Key, Value = json });
+        }
+        else
+        {
+            row.Value = json;
+            row.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync(ct);
+        _current = Open(settings);
+    }
+
+    /// <summary>
+    /// What Google accepts to return to: https and a name, or this machine
+    /// (https://developers.google.com/identity/protocols/oauth2/web-server, redirect URI validation rules).
+    /// </summary>
+    internal static bool IsPublicUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.GetLeftPart(UriPartial.Authority).Equals(url, StringComparison.OrdinalIgnoreCase) && uri.UserInfo.Length == 0
+        && (uri.IsLoopback ? uri.Scheme is "http" or "https" : uri.Scheme == "https" && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.'));
+
     /// <summary>Settings to try out without saving them; the same rules protect the stored password.</summary>
     public async Task<(MailSettings? Settings, MailInputError? Error)> PreviewAsync(MailInput input, CancellationToken ct = default)
     {
         await using var scope = scopes.CreateAsyncScope();
         var (merged, error) = Merge(await ReadAsync(scope.ServiceProvider.GetRequiredService<NopdsDbContext>(), ct), input, complete: true);
-        return (merged is null ? null : Open(merged), error);
+        var settings = merged is null ? null : Open(merged);
+        return settings is { Complete: false } ? (null, MailInputError.GoogleConnection) : (settings, error);
     }
 
     private (StoredMailSettings? Settings, MailInputError? Error) Merge(StoredMailSettings old, MailInput input, bool complete)
     {
         var host = (input.Host ?? "").Trim();
         var sender = (input.SenderAddress ?? "").Trim(' ');
-        if (host.Length > 0 ? host.Length > 253 || Uri.CheckHostName(host) == UriHostNameType.Unknown : complete)
+        var smtp = complete && input.Provider == MailProvider.Smtp;
+        if (host.Length > 0 ? host.Length > 253 || Uri.CheckHostName(host) == UriHostNameType.Unknown : smtp)
         {
             return (null, MailInputError.Host);
         }
@@ -91,12 +154,12 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
             return (null, MailInputError.Port);
         }
 
-        if (!Enum.IsDefined(input.Security))
+        if (!Enum.IsDefined(input.Security) || !Enum.IsDefined(input.Provider))
         {
             return (null, MailInputError.Security);
         }
 
-        if (sender.Length > 0 ? !MailAddresses.IsValid(sender) : complete)
+        if (sender.Length > 0 ? !MailAddresses.IsValid(sender) : smtp)
         {
             return (null, MailInputError.Sender);
         }
@@ -117,6 +180,27 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
             return (null, MailInputError.PasswordAgain);
         }
 
+        var client = (input.GoogleClientId ?? "").Trim();
+        var publicUrl = (input.PublicUrl ?? "").Trim().TrimEnd('/');
+        var google = complete && input.Provider == MailProvider.Google;
+        if (client.Length > 0 ? client.Length > 200 || client.Any(c => c is <= ' ' or > '~') : google)
+        {
+            return (null, MailInputError.GoogleClient);
+        }
+
+        if (publicUrl.Length > 0 ? !IsPublicUrl(publicUrl) : google)
+        {
+            return (null, MailInputError.PublicUrl);
+        }
+
+        // Secret and connection belong to one client; a new secret for the same client keeps the connection.
+        var sameClient = client == old.GoogleClientId;
+        var secret = !string.IsNullOrEmpty(input.GoogleClientSecret) ? _protector.Protect(input.GoogleClientSecret.Trim()) : sameClient ? old.ProtectedGoogleSecret : null;
+        if (google && Unprotect(secret).Value is null)
+        {
+            return (null, MailInputError.GoogleSecret);
+        }
+
         var merged = new StoredMailSettings
         {
             Enabled = input.Enabled,
@@ -128,8 +212,15 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
             SenderAddress = sender,
             SenderName = MailAddresses.HeaderText(input.SenderName, 100),
             MaxAttachmentMb = size,
+            Provider = input.Provider,
+            GoogleClientId = client,
+            ProtectedGoogleSecret = secret,
+            ProtectedGoogleToken = sameClient ? old.ProtectedGoogleToken : null,
+            GoogleAccount = sameClient ? old.GoogleAccount : "",
+            GoogleExpired = sameClient && old.GoogleExpired,
+            PublicUrl = publicUrl,
         };
-        return complete && !Open(merged).Complete ? (null, MailInputError.Password) : (merged, null);
+        return smtp && !Open(merged).Complete ? (null, MailInputError.Password) : (merged, null);
     }
 
     private static async Task<StoredMailSettings> ReadAsync(NopdsDbContext db, CancellationToken ct)
@@ -138,27 +229,40 @@ public sealed class MailStore(IServiceScopeFactory scopes, IDataProtectionProvid
         return (json is null ? null : JsonSerializer.Deserialize<StoredMailSettings>(json, Json)) ?? new StoredMailSettings();
     }
 
-    private MailSettings Open(StoredMailSettings s)
+    private (string? Value, PasswordState State) Unprotect(string? secret)
     {
-        string? password = null;
-        var state = PasswordState.None;
-        if (s.ProtectedPassword is not null)
+        if (secret is null)
         {
-            try
-            {
-                password = _protector.Unprotect(s.ProtectedPassword);
-                state = PasswordState.Stored;
-            }
-            catch (CryptographicException)
-            {
-                state = PasswordState.Unreadable;
-            }
+            return (null, PasswordState.None);
         }
 
+        try
+        {
+            return (_protector.Unprotect(secret), PasswordState.Stored);
+        }
+        catch (CryptographicException)
+        {
+            return (null, PasswordState.Unreadable);
+        }
+    }
+
+    private MailSettings Open(StoredMailSettings s)
+    {
+        var password = Unprotect(s.ProtectedPassword);
+        var secret = Unprotect(s.ProtectedGoogleSecret);
+        var token = Unprotect(s.ProtectedGoogleToken);
         return new MailSettings
         {
-            Enabled = s.Enabled, Host = s.Host, Port = s.Port, Security = s.Security, UserName = s.UserName, Password = password, PasswordState = state,
-            SenderAddress = s.SenderAddress, SenderName = s.SenderName, MaxAttachmentMb = s.MaxAttachmentMb,
+            Enabled = s.Enabled, Host = s.Host, Port = s.Port, Security = s.Security, UserName = s.UserName, Password = password.Value, PasswordState = password.State,
+            SmtpSender = s.SenderAddress, SenderName = s.SenderName, MaxAttachmentMb = s.MaxAttachmentMb,
+            Provider = s.Provider, GoogleClientId = s.GoogleClientId, GoogleClientSecret = secret.Value, GoogleSecretState = secret.State, GoogleRefreshToken = token.Value,
+            GoogleState = s.GoogleExpired ? GoogleState.Expired : token.State switch
+            {
+                PasswordState.Stored => GoogleState.Connected,
+                PasswordState.Unreadable => GoogleState.Unreadable,
+                _ => GoogleState.NotConnected,
+            },
+            GoogleAccount = s.GoogleAccount, PublicUrl = s.PublicUrl,
         };
     }
 }
