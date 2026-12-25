@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Nopds.Scanner\Nopds.Scanner.csproj" />
     <ProjectReference Include="..\Nopds.Conversion\Nopds.Conversion.csproj" />
+    <ProjectReference Include="..\Nopds.Mail\Nopds.Mail.csproj" />
     <ProjectReference Include="..\Nopds.Opds\Nopds.Opds.csproj" />
     <ProjectReference Include="..\Nopds.Telegram\Nopds.Telegram.csproj" />
   </ItemGroup>

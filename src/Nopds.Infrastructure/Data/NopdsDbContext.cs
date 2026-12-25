@@ -50,6 +50,7 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
             e.Property(u => u.PreferredFormat).HasMaxLength(16);
             e.Property(u => u.TelegramUsername).HasMaxLength(64);
             e.Property(u => u.KosyncKeyHash).HasMaxLength(64);
+            e.Property(u => u.EReaderAddress).HasMaxLength(254);
         });
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("user_claims");
         b.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>().ToTable("user_logins");

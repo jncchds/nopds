@@ -15,6 +15,7 @@ using Nopds.Infrastructure.Identity;
 using Nopds.Infrastructure.Reading;
 using Nopds.Infrastructure.Settings;
 using Nopds.Infrastructure.Uploads;
+using Nopds.Mail;
 using Nopds.Scanner;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
@@ -335,6 +336,9 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             case "d" when p.Length == 3:
                 await SendBookAsync(bot, chat, sp, caller, long.Parse(p[1]), p[2], ct);
                 break;
+            case "e" when p.Length == 2:
+                await SendToEReaderAsync(bot, chat, sp, caller, long.Parse(p[1]), ct);
+                break;
             case "u" when p.Length == 3:
                 await SetPrivacyAsync(bot, chat, messageId, sp, caller, long.Parse(p[1]), p[2] == "1", ct);
                 break;
@@ -436,14 +440,19 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             html.Append("\n\n").Append(WebUtility.HtmlEncode(Trim(b.Annotation, 700)));
         }
 
-        await bot.SendMessage(chat, html.ToString(), parseMode: ParseMode.Html, replyMarkup: CardKeyboard(caller, b, conversion), cancellationToken: ct);
+        await bot.SendMessage(chat, html.ToString(), parseMode: ParseMode.Html, replyMarkup: CardKeyboard(caller, b, conversion, sp.GetRequiredService<BookMailer>()), cancellationToken: ct);
     }
 
-    private static InlineKeyboardMarkup CardKeyboard(Caller caller, BookSummary b, ConversionService conversion)
+    private static InlineKeyboardMarkup CardKeyboard(Caller caller, BookSummary b, ConversionService conversion, BookMailer mailer)
     {
         var buttons = new List<InlineKeyboardButton> { InlineKeyboardButton.WithCallbackData($"⬇ {b.Format.ToUpperInvariant()}", $"d:{b.Id}:-") };
         buttons.AddRange(conversion.TargetsFor(b.Format).Select(f => InlineKeyboardButton.WithCallbackData($"⬇ {f.ToUpperInvariant()}", $"d:{b.Id}:{f}")));
         var rows = new List<InlineKeyboardButton[]> { buttons.ToArray() };
+        if (caller.User is not null && mailer.FormatFor(b.Format) is not null)
+        {
+            rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.send"), $"e:{b.Id}")]);
+        }
+
         if (caller.User is not null)
         {
             var wanted = b.Reading?.Status == ReadingStatus.WantToRead;
@@ -477,7 +486,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
         await (want ? shelves.SetStatusAsync(user.Id, id, ReadingStatus.WantToRead, ct) : shelves.UnplanAsync(user.Id, id, ct));
         if (await catalog.BookAsync(caller.Scope, id, ct) is { } book)
         {
-            await bot.EditMessageReplyMarkup(chat, messageId, CardKeyboard(caller, book, sp.GetRequiredService<ConversionService>()), cancellationToken: ct);
+            await bot.EditMessageReplyMarkup(chat, messageId, CardKeyboard(caller, book, sp.GetRequiredService<ConversionService>(), sp.GetRequiredService<BookMailer>()), cancellationToken: ct);
         }
     }
 
@@ -523,25 +532,59 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
 
         if (caller.User is { } user)
         {
-            await MarkShelfAsync(sp, user.Id, id, ct);
+            await History.TouchAsync(sp.GetRequiredService<NopdsDbContext>(), user.Id, id, ct);
         }
     }
 
-    private static async Task MarkShelfAsync(IServiceProvider sp, Guid userId, long bookId, CancellationToken ct)
+    /// <summary>Mails the book to the user's e-reader. The mail server may be slow, so the outcome comes as a second message.</summary>
+    private async Task SendToEReaderAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<NopdsDbContext>();
-        var now = DateTimeOffset.UtcNow;
-        if (await db.ReadingStates.Where(r => r.UserId == userId && r.BookId == bookId).ExecuteUpdateAsync(s => s.SetProperty(r => r.LastOpenedAt, now), ct) == 0)
+        var book = caller.User is null ? null : await sp.GetRequiredService<CatalogService>().BookAsync(caller.Scope, id, ct);
+        if (book is null)
         {
-            db.ReadingStates.Add(new Domain.Entities.ReadingState { UserId = userId, BookId = bookId });
+            await bot.SendMessage(chat, L.Get(caller.Lang, "nothing"), cancellationToken: ct);
+            return;
+        }
+
+        var (mail, done) = sp.GetRequiredService<BookMailer>().Send(caller.User!.Id, caller.User.EReaderAddress, id, book.Format, book.FileSize);
+        await bot.SendMessage(chat, MailText(caller.Lang, book.Title, mail), cancellationToken: ct);
+        if (done is not null)
+        {
+            _ = ReportAsync();
+        }
+
+        async Task ReportAsync()
+        {
             try
             {
-                await db.SaveChangesAsync(ct);
+                await bot.SendMessage(chat, MailText(caller.Lang, book.Title, await done.WaitAsync(ct)), cancellationToken: ct);
             }
-            catch (DbUpdateException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                log.LogWarning(ex, "Telegram message about a sent book failed");
+            }
+            catch (OperationCanceledException)
+            {
+                // The bot stops.
             }
         }
+    }
+
+    private static string MailText(string lang, string title, BookMail mail)
+    {
+        title = Trim(title, 80);
+        return mail switch
+        {
+            { State: BookMailState.Sent } => L.Format(lang, "tg.sent", title, mail.Address),
+            { State: BookMailState.Queued or BookMailState.Sending } => L.Format(lang, "tg.sendQueued", title, mail.Address),
+            { Failure: MailFailure.NoAddress } => L.Get(lang, "tg.sendNoAddress"),
+            { Failure: MailFailure.TooLarge } => L.Format(lang, "tg.sendTooLarge", title, Megabytes(mail.Size), Megabytes(mail.Limit)),
+            { Failure: MailFailure.TooMany or MailFailure.Busy } => L.Get(lang, "tg.sendTooMany"),
+            { Failure: MailFailure.Off or MailFailure.Unsupported or MailFailure.Missing or MailFailure.Conversion } => L.Get(lang, "tg.sendUnavailable"),
+            _ => L.Format(lang, "tg.sendFailed", title),
+        };
+
+        static string Megabytes(long? bytes) => ((bytes ?? 0) / 1024.0 / 1024).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static (string Command, string Args) SplitCommand(string text)
