@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -85,6 +87,8 @@ public class UploadTests(UploadFixture app) : IClassFixture<UploadFixture>
         var mine = await alice.GetFromJsonAsync<JsonElement>("/api/v1/uploads", AppFixture.Json);
         Assert.True(Assert.Single(mine.EnumerateArray()).GetProperty("missing").GetBoolean());
 
+        await AssertNamesArePrivateAsync(alice, bob);
+
         // The upload library cannot be deleted while it is configured.
         Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/v1/admin/libraries/{libraryId}")).StatusCode);
     }
@@ -119,11 +123,57 @@ public class UploadTests(UploadFixture app) : IClassFixture<UploadFixture>
         Assert.Equal("evil.fb2", BookUploader.SafeFileName("../../.evil.FB2"));
     }
 
-    private static Task<HttpResponseMessage> UploadAsync(HttpClient client, string file, bool? isPrivate)
+    /// <summary>The name of an author, series or genre known only from a private book is private too.</summary>
+    private async Task AssertNamesArePrivateAsync(HttpClient alice, HttpClient bob)
+    {
+        const string fb2 = """
+            <?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info>
+            <genre>secret_genre</genre><author><first-name>Hidden</first-name><last-name>Author</last-name></author><book-title>Diary</book-title>
+            <sequence name="Hidden Series" number="1"/><lang>en</lang></title-info></description><body><section><p>Text</p></section></body></FictionBook>
+            """;
+        var upload = await ReadUploadAsync(await UploadAsync(alice, "diary.fb2", isPrivate: true, Encoding.UTF8.GetBytes(fb2)));
+        var bookId = await WaitForBookAsync(alice, upload.GetProperty("id").GetInt64());
+        var book = (await alice.GetFromJsonAsync<JsonElement>($"/api/v1/books/{bookId}", AppFixture.Json)).GetProperty("book");
+        var author = book.GetProperty("authors")[0].GetProperty("id").GetInt64();
+        var series = book.GetProperty("series")[0].GetProperty("id").GetInt64();
+        var genre = book.GetProperty("genres")[0];
+
+        foreach (var (url, name) in new[] { ($"/api/v1/authors/{author}", "Author Hidden"), ($"/api/v1/series/{series}", "Hidden Series") })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync(url)).StatusCode);
+            Assert.Equal(name, (await alice.GetFromJsonAsync<JsonElement>(url, AppFixture.Json)).GetProperty("name").GetString());
+        }
+
+        var aliceOpds = Opds("alice", "alice-pass");
+        var bobOpds = Opds("bob", "bob-pass-1");
+        Assert.Equal(HttpStatusCode.NotFound, (await bobOpds.GetAsync($"/opds/author/{author}/")).StatusCode);
+        foreach (var (url, name) in new[]
+                 {
+                     ($"/opds/search/books/a/{author}/", "Author Hidden"), ($"/opds/search/books/as/{author}/", "Author Hidden"),
+                     ($"/opds/search/books/as/{author}/{series}/", "Author Hidden: Hidden Series"), ($"/opds/search/books/s/{series}/", "Hidden Series"),
+                     ($"/opds/search/books/g/{genre.GetProperty("id")}/", genre.GetProperty("name").GetString()!),
+                 })
+        {
+            Assert.Contains(name, await aliceOpds.GetStringAsync(url));
+            Assert.DoesNotContain(name, await bobOpds.GetStringAsync(url));
+        }
+
+        (await alice.PutAsJsonAsync($"/api/v1/uploads/{upload.GetProperty("id").GetInt64()}", new { isPrivate = false })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await bob.GetAsync($"/api/v1/authors/{author}")).StatusCode);
+    }
+
+    private HttpClient Opds(string user, string password)
+    {
+        var client = app.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}")));
+        return client;
+    }
+
+    private static Task<HttpResponseMessage> UploadAsync(HttpClient client, string file, bool? isPrivate, byte[]? content = null)
     {
         var form = new MultipartFormDataContent();
         var path = TestFiles.PathOf(file) is var p && File.Exists(p) ? p : null;
-        form.Add(new ByteArrayContent(path is null ? [1, 2, 3] : File.ReadAllBytes(path)), "files", file);
+        form.Add(new ByteArrayContent(content ?? (path is null ? [1, 2, 3] : File.ReadAllBytes(path))), "files", file);
         if (isPrivate is { } v)
         {
             form.Add(new StringContent(v ? "true" : "false"), "isPrivate");

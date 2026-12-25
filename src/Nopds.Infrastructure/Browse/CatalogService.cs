@@ -532,11 +532,21 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
         return new Page<NamedCount>(rows.Select(r => new NamedCount(r.Id, r.Name, counts.GetValueOrDefault(r.Id))).ToList(), page, size, hasNext, total);
     }
 
-    public Task<AuthorRef?> AuthorAsync(long id, CancellationToken ct = default) =>
-        db.Authors.AsNoTracking().Where(a => a.Id == id).Select(a => new AuthorRef(a.Id, a.FullName)).FirstOrDefaultAsync(ct);
+    /// <summary>Null when the caller can see none of the author's books: the name alone may come from a private upload.</summary>
+    public Task<AuthorRef?> AuthorAsync(Scope scope, long id, CancellationToken ct = default)
+    {
+        var visible = Visible(scope);
+        return db.Authors.AsNoTracking().Where(a => a.Id == id && a.Books.Any(ba => visible.Any(b => b.Id == ba.BookId)))
+            .Select(a => new AuthorRef(a.Id, a.FullName)).FirstOrDefaultAsync(ct);
+    }
 
-    public Task<AuthorRef?> SeriesNameAsync(long id, CancellationToken ct = default) =>
-        db.Series.AsNoTracking().Where(s => s.Id == id).Select(s => new AuthorRef(s.Id, s.Name)).FirstOrDefaultAsync(ct);
+    /// <summary>Null when the caller can see none of the books in the series.</summary>
+    public Task<AuthorRef?> SeriesNameAsync(Scope scope, long id, CancellationToken ct = default)
+    {
+        var visible = Visible(scope);
+        return db.Series.AsNoTracking().Where(s => s.Id == id && s.Books.Any(bs => visible.Any(b => b.Id == bs.BookId)))
+            .Select(s => new AuthorRef(s.Id, s.Name)).FirstOrDefaultAsync(ct);
+    }
 
     // ------------------------------------------------------------------ alphabet
 
@@ -596,10 +606,12 @@ public sealed class CatalogService(NopdsDbContext db, GenreCatalog genreCatalog,
             .OrderBy(g => g.Name, StringComparer.CurrentCulture).ToList();
     }
 
-    public async Task<GenreRef?> GenreAsync(int id, string lang, CancellationToken ct = default)
+    /// <summary>Null when the caller can see no book of the genre: books bring their own genre names.</summary>
+    public async Task<GenreRef?> GenreAsync(Scope scope, int id, CancellationToken ct = default)
     {
-        var g = await db.Genres.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-        return g is null ? null : ToGenreRef(g.Id, g.Code, g.Section, lang);
+        var visible = Visible(scope);
+        var g = await db.Genres.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.Books.Any(bg => visible.Any(b => b.Id == bg.BookId)), ct);
+        return g is null ? null : ToGenreRef(g.Id, g.Code, g.Section, scope.Lang);
     }
 
     public string SectionName(string section, string lang) => genreCatalog.SectionName(section, lang);

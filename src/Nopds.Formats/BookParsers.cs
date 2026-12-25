@@ -22,9 +22,12 @@ public sealed class BookParsers
         }
     }
 
-    public static BookParsers CreateDefault() => new([new Fb2Parser(), new EpubParser(), new MobiParser(), new ComicParser(), new DocxParser(), new OdtParser(), new RtfParser(), new HtmlBookParser()]);
+    public static BookParsers CreateDefault() => new([new Fb2Parser(), new EpubParser(), new MobiParser(), new ComicParser(), new DocxParser(), new OdtParser(), new RtfParser(), new HtmlBookParser(), new PdfParser()]);
 
     public IBookParser For(string format) => _byFormat.TryGetValue(format, out var p) ? p : _generic;
+
+    /// <summary>The current <see cref="IBookParser.Version"/> for a format.</summary>
+    public short VersionOf(string format) => For(format).Version;
 
     public BookMetadata Parse(Stream stream, string fileName, bool includeCover = false)
     {

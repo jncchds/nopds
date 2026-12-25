@@ -15,6 +15,11 @@
 - fix: with duplicates hidden, a filter shows the edition that matches it instead of dropping the book
 - perf: lists with hidden duplicates load several times faster in big collections
 - note: the first start after this update prepares the search index, about two minutes for 500 000 books
+- feat: PDFs show their real title, authors, language and year, and their first page as the cover — on the web and in OPDS; useless metadata ("Microsoft Word - Document1") is ignored in favor of the file name
+- feat: PDFs open in the web reader — contents, zoom with fit to width, selectable text, page turning by keys, buttons and swipes, dark pages in the dark theme; big files load only the parts being read
+- feat: the page of a PDF is saved and syncs with KOReader both ways
+- note: the first scan after this update reads the PDFs already in the library once more to pick up titles and authors
+- fix: OPDS and the web API no longer tell the names of authors, series and genres that only have books the caller may not see
 
 ## v0.1.5 — 2026-10-16
 

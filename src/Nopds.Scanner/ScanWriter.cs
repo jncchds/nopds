@@ -23,7 +23,8 @@ public sealed record BookRecord(
     CatalogType CatalogType,
     BookMetadata Meta,
     string? KoreaderHash,
-    long? ContentHash);
+    long? ContentHash,
+    short ParserVersion = 0);
 
 /// <summary>
 /// Single-writer persistence for one scan: creates catalogs, upserts authors/series/genres with
@@ -190,6 +191,7 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
         book.DupGroupKey = DocumentHashes.DuplicateKey(title, authors);
         book.ContentHash = r.ContentHash;
         book.KoreaderHash = r.KoreaderHash;
+        book.ParserVersion = r.ParserVersion;
         book.Cover = CoverState.Unknown;
         book.DeletedAt = null;
 

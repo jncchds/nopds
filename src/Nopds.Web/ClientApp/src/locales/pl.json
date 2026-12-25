@@ -136,12 +136,20 @@
     "empty": "Tu pojawią się pobrane i czytane książki."
   },
   "reader": {
+    "darkPages": "Ciemne strony",
+    "fitWidth": "Dopasuj do szerokości",
     "goThere": "Przejdź tam",
     "larger": "Większy tekst",
     "movedOn": "Ostatnio czytano tę książkę gdzie indziej, na {{percent}}%.",
+    "page": "Strona {{page}}",
+    "password": "Ten plik PDF jest chroniony hasłem i nie można go tu otworzyć.",
     "smaller": "Mniejszy tekst",
     "stayHere": "Zostań tutaj",
-    "toc": "Spis treści"
+    "toc": "Spis treści",
+    "tryAgain": "Spróbuj ponownie",
+    "unavailable": "Nie udało się wczytać czytnika PDF. Sprawdź połączenie albo zaktualizuj aplikację, jeśli proponuje nową wersję.",
+    "zoomIn": "Powiększ",
+    "zoomOut": "Pomniejsz"
   },
   "pwa": {
     "reload": "Aktualizuj",

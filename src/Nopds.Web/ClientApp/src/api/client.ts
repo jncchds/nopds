@@ -94,17 +94,23 @@ function safeJson(text: string) {
   }
 }
 
-/** Fetches a binary resource with auth (covers, book content) and returns an object URL or Blob. */
-export async function apiBlob(path: string): Promise<Blob> {
+/** Fetches a binary resource with auth; rejects when the answer is not a success. */
+export async function apiFetch(path: string, init: { headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<Response> {
   const doFetch = () =>
     fetch(`/api/v1${path}`, {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      ...init,
+      headers: { ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
       credentials: 'same-origin',
     })
   let res = await doFetch()
   if (res.status === 401 && (await refreshAuth())) res = await doFetch()
-  if (!res.ok) throw new ApiError(res.status, res.statusText)
-  return res.blob()
+  if (!res.ok) throw new ApiError(res.status, res.statusText || `HTTP ${res.status}`)
+  return res
+}
+
+/** Fetches a binary resource with auth (covers, book content) as a Blob. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await apiFetch(path)).blob()
 }
 
 /** Triggers a browser download of an authenticated resource. */

@@ -1,19 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ChevronLeft, ChevronRight, List, Minus, Plus } from 'lucide-react'
-import { api, ApiError, apiBlob } from '../api/client'
+import { Minus, Plus } from 'lucide-react'
+import { apiBlob } from '../api/client'
 import { useBook, useConfig } from '../api/hooks'
-import type { Progress } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
-import { ErrorBox, Spinner } from '../components/ui'
+import type { BookSummary, Progress } from '../api/types'
+import { ReaderFrame, type TocItem } from '../components/reader/ReaderFrame'
+import { ErrorBox, Loading } from '../components/ui'
+import { useReaderProgress } from '../hooks/useReaderProgress'
 import { readerSource } from '../lib/format'
 import { parseKoreaderPosition, resolveKoreaderPosition, toKoreaderPosition } from '../lib/koreaderPosition'
-import { ProgressSaver } from '../lib/progressSaver'
 import { pageTurn } from '../lib/readerKeys'
 
-interface TocItem { label: string; href: string; subitems?: TocItem[] }
+// Not kept offline with the rest of the app, so it may be missing without a connection or right after an update.
+const PdfReader = lazy(() => import('../components/reader/PdfReader').catch(() => ({ default: PdfReaderMissing })))
+
+function PdfReaderMissing({ book }: { book: BookSummary }) {
+  const { t } = useTranslation()
+  return (
+    <div className="mx-auto max-w-lg space-y-4 p-6">
+      <ErrorBox error={new Error(t('reader.unavailable'))} />
+      <div className="flex gap-2">
+        <button className="btn-primary" onClick={() => location.reload()}>{t('reader.tryAgain')}</button>
+        <Link className="btn-ghost" to={`/book/${book.id}`}>{t('common.back')}</Link>
+      </div>
+    </div>
+  )
+}
+
 interface FoliateView extends HTMLElement {
   open(book: File | Blob): Promise<void>
   init(opts: { lastLocation?: string; showTextStart?: boolean }): Promise<void>
@@ -59,31 +73,35 @@ async function koreaderCfi(v: FoliateView, position: string | undefined): Promis
   }
 }
 
-/**
- * In-browser reader based on foliate-js (EPUB, FB2, MOBI/AZW3, CBZ natively; DOCX, ODT, RTF, TXT, ...
- * through the server's EPUB conversion). Position is saved per user and shared with KOReader (EPUB).
- */
+/** In-browser reader. Position is saved per user and shared with KOReader (EPUB, PDF). */
 export default function Reader() {
   const { id } = useParams()
-  const bookId = Number(id)
-  const { t } = useTranslation()
-  const { user } = useAuth()
-  const book = useBook(bookId)
+  const book = useBook(Number(id))
   const config = useConfig()
+  if (book.error || config.error) return <ErrorBox error={book.error ?? config.error} />
+  if (!book.data || !config.data) return <Loading />
+  const summary = book.data.book
+  return summary.format.toLowerCase() === 'pdf'
+    ? <Suspense fallback={<Loading />}><PdfReader key={summary.id} book={summary} /></Suspense>
+    : <FoliateReader key={summary.id} book={summary} conversions={config.data.readerConversions} />
+}
+
+/** foliate-js: EPUB, FB2, MOBI/AZW3 and CBZ natively; DOCX, ODT, RTF, TXT, ... through the server's EPUB conversion. */
+function FoliateReader({ book, conversions }: { book: BookSummary; conversions: readonly string[] }) {
+  const { id: bookId, fileName, format, title } = book
+  const converted = readerSource(format, conversions) === 'epub'
+  const { t } = useTranslation()
+  const { load, start, stop, accept, keep, elsewhere } = useReaderProgress(bookId)
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<FoliateView | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [loading, setLoading] = useState(true)
   const [fraction, setFraction] = useState(0)
   const [toc, setToc] = useState<TocItem[]>([])
-  const [tocOpen, setTocOpen] = useState(false)
   const [chapter, setChapter] = useState('')
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem('nopds.reader.font') ?? 100))
-  const qc = useQueryClient()
-  const saver = useRef<ProgressSaver | null>(null)
   /** The app itself is moving the book to a saved position; such moves are not saved. */
   const restoring = useRef(false)
-  const [elsewhere, setElsewhere] = useState<Progress | null>(null)
 
   const applyStyles = useCallback(() => {
     const dark = document.documentElement.classList.contains('dark')
@@ -104,15 +122,13 @@ export default function Reader() {
   useEffect(() => {
     let cancelled = false
     const container = host.current
-    if (!container || !book.data || !config.data) return
-    const { fileName, format, title } = book.data.book
-    const converted = readerSource(format, config.data.readerConversions) === 'epub'
+    if (!container) return
     ;(async () => {
       try {
         await import('foliate-js/view.js')
         const [blob, progress] = await Promise.all([
           apiBlob(`/books/${bookId}/content${converted ? '?format=epub' : ''}`),
-          user ? api<Progress | undefined>(`/progress/${bookId}`).catch(() => undefined) : Promise.resolve(undefined),
+          load(),
         ])
         if (cancelled) return
         const file = new File([blob], converted ? `${title}.epub` : fileName, { type: blob.type })
@@ -122,20 +138,7 @@ export default function Reader() {
         view.current = v
         await v.open(file)
         if (cancelled) return
-        const save = user && new ProgressSaver({
-          base: progress?.updatedAt,
-          send: async (json, closing) => {
-            try {
-              return { saved: true, current: await api<Progress>(`/progress/${bookId}`, { method: 'PUT', json, keepalive: closing }) }
-            } catch (e) {
-              if (!(e instanceof ApiError)) throw e
-              if (e.status === 409) return { saved: false, current: e.body as Progress }
-              throw Object.assign(e, { retry: e.status >= 500 })
-            }
-          },
-          onConflict: setElsewhere,
-        })
-        saver.current = save
+        const moved = start(progress)
         const syncsWithKoreader = !converted && ['epub', 'kepub'].includes(format.toLowerCase())
         v.renderer.addEventListener('relocate', ((e: CustomEvent<Relocation>) => {
           const at = v.lastLocation
@@ -144,8 +147,8 @@ export default function Reader() {
           setFraction(progress)
           setChapter(at.tocItem?.label ?? '')
           // 'anchor' is the same place in a new layout (window or font size).
-          if (!save || restoring.current || e.detail.reason === 'anchor') return
-          save.moved({
+          if (restoring.current || e.detail.reason === 'anchor') return
+          moved({
             location: at.cfi,
             progress,
             finished: progress > 0.995,
@@ -168,13 +171,10 @@ export default function Reader() {
     })()
     return () => {
       cancelled = true
-      const closing = saver.current?.flush(true)
-      saver.current = null
-      setElsewhere(null)
-      void closing?.then(() => qc.invalidateQueries({ queryKey: ['shelf'] }))
+      stop()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookId, book.data?.book.fileName, config.data])
+  }, [bookId, fileName, converted, load, start, stop])
 
   useEffect(() => {
     applyStyles()
@@ -186,31 +186,13 @@ export default function Reader() {
     return () => window.removeEventListener('keydown', onKey)
   }, [onKey])
 
-  // The tab may never come back once hidden, and closing it does not unmount the page.
-  useEffect(() => {
-    const flush = () => void saver.current?.flush(true)
-    const onVisibility = () => document.visibilityState === 'hidden' && flush()
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', flush)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', flush)
-    }
-  }, [])
-
   const goElsewhere = async () => {
     const v = view.current
     if (!v || !elsewhere) return
-    saver.current?.accept()
-    setElsewhere(null)
+    accept()
     restoring.current = true
     await showPosition(v, elsewhere)
     restoring.current = false
-  }
-
-  const stayHere = () => {
-    void saver.current?.keep()
-    setElsewhere(null)
   }
 
   const size = (delta: number) => {
@@ -219,78 +201,28 @@ export default function Reader() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg">
-      <header className="flex h-12 items-center gap-2 border-b border-line px-2">
-        <Link to={`/book/${bookId}`} className="btn-ghost px-2" aria-label={t('common.back')}>
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{book.data?.book.title}</div>
-          {chapter && <div className="truncate text-xs muted">{chapter}</div>}
-        </div>
-        <button className="btn-ghost px-2" onClick={() => size(-1)} aria-label={t('reader.smaller')}><Minus className="h-4 w-4" /></button>
-        <span className="w-10 text-center text-xs tabular-nums muted">{fontSize}%</span>
-        <button className="btn-ghost px-2" onClick={() => size(1)} aria-label={t('reader.larger')}><Plus className="h-4 w-4" /></button>
-        {toc.length > 0 && (
-          <button className="btn-ghost px-2" onClick={() => setTocOpen((v) => !v)} aria-label={t('reader.toc')} aria-expanded={tocOpen}>
-            <List className="h-5 w-5" />
-          </button>
-        )}
-      </header>
-      <div className="relative flex min-h-0 flex-1">
-        <button className="hidden w-12 items-center justify-center muted hover:text-accent sm:flex" onClick={() => view.current?.goLeft()} aria-label={t('common.prev')}>
-          <ChevronLeft className="h-6 w-6" />
-        </button>
-        <div ref={host} className="min-w-0 flex-1" />
-        <button className="hidden w-12 items-center justify-center muted hover:text-accent sm:flex" onClick={() => view.current?.goRight()} aria-label={t('common.next')}>
-          <ChevronRight className="h-6 w-6" />
-        </button>
-        {loading && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Spinner className="h-8 w-8" />
-          </div>
-        )}
-        {error != null && (
-          <div className="absolute inset-0 flex items-center justify-center p-6">
-            <ErrorBox error={error} />
-          </div>
-        )}
-        {elsewhere && (
-          <div className="absolute right-4 bottom-4 left-4 z-10 mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 card p-3 text-sm" role="status">
-            <span>{t('reader.movedOn', { percent: Math.round(elsewhere.progress * 100) })}</span>
-            <div className="flex gap-2">
-              <button className="btn-ghost" onClick={stayHere}>{t('reader.stayHere')}</button>
-              <button className="btn-primary" onClick={goElsewhere}>{t('reader.goThere')}</button>
-            </div>
-          </div>
-        )}
-        {tocOpen && (
-          <nav className="absolute inset-y-0 right-0 w-80 max-w-full overflow-y-auto border-l border-line bg-surface p-3 shadow-xl">
-            <TocList items={toc} onPick={(href) => { view.current?.goTo(href); setTocOpen(false) }} />
-          </nav>
-        )}
-      </div>
-      <footer className="flex h-8 items-center gap-3 px-4 text-xs muted">
-        <div className="h-1 flex-1 overflow-hidden rounded bg-accent-faint">
-          <div className="h-full bg-accent transition-all" style={{ width: `${fraction * 100}%` }} />
-        </div>
-        <span className="tabular-nums">{Math.round(fraction * 100)}%</span>
-      </footer>
-    </div>
-  )
-}
-
-function TocList({ items, onPick, depth = 0 }: { items: TocItem[]; onPick: (href: string) => void; depth?: number }) {
-  return (
-    <ul>
-      {items.map((it, i) => (
-        <li key={i}>
-          <button className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent-faint" style={{ paddingLeft: 8 + depth * 14 }} onClick={() => onPick(it.href)}>
-            {it.label}
-          </button>
-          {it.subitems && <TocList items={it.subitems} onPick={onPick} depth={depth + 1} />}
-        </li>
-      ))}
-    </ul>
+    <ReaderFrame
+      bookId={book.id}
+      title={book.title}
+      subtitle={chapter}
+      tools={
+        <>
+          <button className="btn-ghost px-2" onClick={() => size(-1)} aria-label={t('reader.smaller')}><Minus className="h-4 w-4" /></button>
+          <span className="w-10 text-center text-xs tabular-nums muted">{fontSize}%</span>
+          <button className="btn-ghost px-2" onClick={() => size(1)} aria-label={t('reader.larger')}><Plus className="h-4 w-4" /></button>
+        </>
+      }
+      toc={toc}
+      onPick={(href) => void view.current?.goTo(href)}
+      onTurn={(turn) => void (turn === 'left' ? view.current?.goLeft() : view.current?.goRight())}
+      fraction={fraction}
+      loading={loading}
+      error={error}
+      elsewhere={elsewhere}
+      onGoThere={goElsewhere}
+      onStayHere={keep}
+    >
+      <div ref={host} className="min-w-0 flex-1" />
+    </ReaderFrame>
   )
 }

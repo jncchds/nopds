@@ -1,0 +1,17 @@
+/* On top of pdf.js's own styles. */
+.pdf-reader {
+  --page-bg-color: #fff;
+}
+
+/* Dark theme: light text on a dark page, unless the reader wants the original colors. */
+.dark .pdf-reader.pdf-adapt {
+  --page-bg-color: #1a1a1a;
+}
+.dark .pdf-reader.pdf-adapt .page canvas {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+/* Sideways swipes turn pages as long as there is nothing to scroll sideways. */
+.pdf-reader:not(.pdf-wide) {
+  touch-action: pan-y pinch-zoom;
+}

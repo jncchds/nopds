@@ -21,25 +21,25 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - **Smart duplicates**: editions of the same work (normalized title + authors) collapse into one entry, with a preferred format order; optional content hashing for exact duplicates
 - Soft or hard delete of books whose files disappear, with automatic restore
 - Optional **upload library**: signed-in users upload books from the web app; uploads are public by default or private to the uploader (and admins) — also in OPDS and the Telegram bot
-- Covers extracted on demand and cached as WebP thumbnails
+- Covers extracted on demand (for PDF, the first page) and cached as WebP thumbnails
 
 **Reading & downloads**
-- In-browser reader (foliate-js) for EPUB, FB2, MOBI/AZW3 and CBZ, plus DOCX, ODT, RTF, TXT and HTML through on-the-fly EPUB conversion, with saved reading position
+- In-browser reader for EPUB, FB2, MOBI/AZW3 and CBZ (foliate-js) and for PDF (pdf.js: contents, zoom, selectable text, dark pages; big files open without downloading whole), plus DOCX, ODT, RTF, TXT and HTML through on-the-fly EPUB conversion, with saved reading position
 - Built-in **EPUB 3** converters for FB2, DOCX, ODT, RTF, TXT and HTML (no Java or Python tools), plus configurable external converters (e.g. `ebook-convert`, `kepubify`) that chain with them (DOCX → EPUB → AZW3), with an LRU cache
-- Metadata (title, authors, language) read from DOCX, ODT, RTF and HTML files
+- Metadata (title, authors, language) read from PDF, DOCX, ODT, RTF and HTML files
 - Downloads as original, zipped or converted, with real UTF-8 file names
 
 **Clients**
 - **OPDS 1.2** (Atom) and **OPDS 2.0** (JSON) catalogs: by folders, titles, authors, series, genres, new books, bookshelf, search (OpenSearch), duplicate facets
 - Readers authenticate with HTTP Basic or a **personal feed link** (`/opds/t/<token>/`) for apps without login support
-- **KOReader progress sync** (kosync-compatible)
+- **KOReader progress sync** (kosync-compatible), both ways with the web reader for EPUB and PDF
 - Optional **Telegram bot**: search, book cards, file delivery, book uploads; users link their Telegram account from **Settings** with a one-time deep link (QR code for linking from a phone), no Telegram user name needed
 
 **Web app**
 - Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; search by words from title, author and series in any order, forgiving typos (the same on the web, in OPDS and in the Telegram bot); language and format filters
 - Bookshelf with "continue reading"
 - UI in **Ukrainian, English, Polish, German**, following the system language by default (Russian and Belarusian fall back to Ukrainian, others to English)
-- Light and dark themes, installable **PWA** with offline covers and recently opened books
+- Light and dark themes, installable **PWA** with offline covers and recently opened books (PDFs up to 5 MB)
 - Admin: libraries (with a server folder picker), scans, settings, users with per-library access, logs
 
 **Security**

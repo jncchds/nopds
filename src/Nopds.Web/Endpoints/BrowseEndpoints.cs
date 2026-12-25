@@ -81,7 +81,7 @@ public static class BrowseEndpoints
             return book is null ? Results.NotFound() : await files.ServeAsync(http, book, format, zip == true, inline: false, user.Id, ct);
         });
 
-        // Raw book for the in-browser reader (foliate-js reads EPUB, FB2, MOBI/AZW3 and CBZ natively).
+        // Raw book for the in-browser reader (foliate-js reads EPUB, FB2, MOBI/AZW3 and CBZ natively, pdf.js PDF in ranges).
         // The web reader opens formats it cannot render natively (DOCX, RTF, TXT, ...) as converted EPUB.
         g.MapGet("/books/{id:long}/content", async (long id, string? format, HttpContext http, ScopeFactory scopes, CatalogService catalog, BookFiles files,
             CurrentUser user, CancellationToken ct) =>
@@ -97,14 +97,14 @@ public static class BrowseEndpoints
         g.MapGet("/authors", (ScopeFactory scopes, CatalogService catalog, [AsParameters] NameListQuery q, CancellationToken ct) =>
             catalog.AuthorsAsync(scopes.Create(q.Library), q.ToQuery(), ct));
 
-        g.MapGet("/authors/{id:long}", async (long id, CatalogService catalog, CancellationToken ct) =>
-            await catalog.AuthorAsync(id, ct) is { } a ? Results.Ok(a) : Results.NotFound());
+        g.MapGet("/authors/{id:long}", async (long id, ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>
+            await catalog.AuthorAsync(scopes.Create(), id, ct) is { } a ? Results.Ok(a) : Results.NotFound());
 
         g.MapGet("/series", (ScopeFactory scopes, CatalogService catalog, [AsParameters] NameListQuery q, CancellationToken ct) =>
             catalog.SeriesAsync(scopes.Create(q.Library), q.ToQuery(), ct));
 
-        g.MapGet("/series/{id:long}", async (long id, CatalogService catalog, CancellationToken ct) =>
-            await catalog.SeriesNameAsync(id, ct) is { } s ? Results.Ok(s) : Results.NotFound());
+        g.MapGet("/series/{id:long}", async (long id, ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>
+            await catalog.SeriesNameAsync(scopes.Create(), id, ct) is { } s ? Results.Ok(s) : Results.NotFound());
 
         g.MapGet("/alphabet/{kind}", (string kind, ScopeFactory scopes, CatalogService catalog, int? library, string? lang, string? prefix,
             string? language, string? format, CancellationToken ct) =>

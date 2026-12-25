@@ -132,12 +132,20 @@
     "empty": "Books you download or read appear here."
   },
   "reader": {
+    "darkPages": "Dark pages",
+    "fitWidth": "Fit to width",
     "goThere": "Go there",
     "larger": "Larger text",
     "movedOn": "This book was last read elsewhere, at {{percent}}%.",
+    "page": "Page {{page}}",
+    "password": "This PDF is protected with a password and cannot be opened here.",
     "smaller": "Smaller text",
     "stayHere": "Stay here",
-    "toc": "Contents"
+    "toc": "Contents",
+    "tryAgain": "Try again",
+    "unavailable": "The PDF reader could not be loaded. Check the connection, or update the app if it offers a new version.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "pwa": {
     "reload": "Update",

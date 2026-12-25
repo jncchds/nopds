@@ -234,6 +234,10 @@ namespace Nopds.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("library_id");
 
+                    b.Property<short>("ParserVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("parser_version");
+
                     b.Property<DateTimeOffset>("RegisteredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registered_at");
