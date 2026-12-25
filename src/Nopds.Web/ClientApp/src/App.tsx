@@ -16,6 +16,7 @@ const Genres = lazy(() => import('./pages/Genres'))
 const Folders = lazy(() => import('./pages/Folders'))
 const Search = lazy(() => import('./pages/Search'))
 const BookPage = lazy(() => import('./pages/BookPage'))
+const EditBook = lazy(() => import('./pages/EditBook'))
 const Shelf = lazy(() => import('./pages/Shelf'))
 const Upload = lazy(() => import('./pages/Upload'))
 const Settings = lazy(() => import('./pages/Settings'))
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="folders/:libraryId/:catalogId" element={<Folders />} />
           <Route path="search" element={<Search />} />
           <Route path="book/:id" element={<BookPage />} />
+          <Route path="book/:id/edit" element={<Guard user><EditBook /></Guard>} />
           <Route path="shelf" element={<Guard user><Shelf /></Guard>} />
           <Route path="upload" element={<Guard user><Upload /></Guard>} />
           <Route path="settings" element={<Guard user><Settings /></Guard>} />

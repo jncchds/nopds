@@ -21,6 +21,7 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - **Smart duplicates**: editions of the same work (normalized title + authors) collapse into one entry, with a preferred format order; optional content hashing for exact duplicates
 - Soft or hard delete of books whose files disappear, with automatic restore
 - Optional **upload library**: signed-in users upload books from the web app; uploads are public by default or private to the uploader (and admins) — also in OPDS and the Telegram bot
+- **Metadata editing**: admins correct any book, uploaders their own uploads — title, authors, series, genres, language, date, annotation and cover. Corrections survive rescans, show up on the web, in search and in OPDS, and go into converted downloads; book files are never changed
 - Covers extracted on demand (for PDF, the first page) and cached as WebP thumbnails
 
 **Reading & downloads**
@@ -95,7 +96,7 @@ Host settings come from `appsettings.json` or environment variables (`__` separa
 | Setting                         | Default                   | Description                                        |
 |---------------------------------|---------------------------|----------------------------------------------------|
 | `ConnectionStrings__Nopds`      | local PostgreSQL          | Npgsql connection string                           |
-| `Nopds__DataDir`                | `data`                    | Signing keys, data-protection keys, logs          |
+| `Nopds__DataDir`                | `data`                    | Signing keys, data-protection keys, logs, uploaded covers |
 | `Nopds__CacheDir`               | `data/cache`              | Covers, thumbnails, converted books               |
 | `Nopds__AdminUser` / `Nopds__AdminPassword` | `admin` / –   | First admin, created only when no users exist     |
 | `Nopds__AdminForce`             | `false`                   | Recovery: on every start, create `AdminUser` if missing, reset its password to `AdminPassword`, restore admin rights, approve and unlock it |
@@ -133,6 +134,10 @@ Set `Nopds__UploadPath` to let users add books themselves. On start a library fo
 
   The container runs as UID 1654, so give it the host folder: `mkdir -p uploads && sudo chown 1654 uploads`.
 - Removing `Nopds__UploadPath` turns uploading off; the library stays as a regular one and private books stay private.
+
+### Corrected metadata and covers
+
+Corrections made with **Edit** on a book page are stored in the PostgreSQL database, and uploaded covers in `custom-covers` inside `Nopds__DataDir`; neither can be recreated from the book files, so back up both. They belong to the book's place in its library (folder, file name, name inside an archive): a book that is moved or renamed starts again with the file's values, and deleting a library deletes its corrections. External converters that read a format other than EPUB directly get the original file, without the corrections.
 
 ### Single sign-on with Authentik
 

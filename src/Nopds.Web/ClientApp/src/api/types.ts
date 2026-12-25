@@ -30,6 +30,8 @@ export interface BookSummary {
   registeredAt: string
   annotation?: string
   cover: CoverState
+  /** Grows when the cover changes; part of its URL. */
+  coverVersion: number
   authors: AuthorRef[]
   series: SeriesInfo[]
   genres: GenreRef[]
@@ -61,7 +63,33 @@ export interface BookDetails {
   convertTargets: string[]
   onShelf: boolean
   koreaderHash?: string
+  /** The user may correct the book's metadata and cover. */
+  canEdit: boolean
 }
+
+export interface GenreValue { code: string; name: string }
+/** Authors are "Last First Middle", as in the catalog. */
+export interface EditValues {
+  title: string
+  authors: string[]
+  series: { name: string; number: number }[]
+  genres: GenreValue[]
+  lang?: string
+  docDate?: string
+  annotation?: string
+}
+export type EditField = keyof EditValues
+export interface EditForm {
+  /** Sent back with a save; absent while nothing is edited. */
+  version?: string
+  values: EditValues
+  /** What the book file says. */
+  original: EditValues
+  edited: (EditField | 'cover')[]
+  cover: 'own' | 'none' | 'custom'
+  coverVersion: number
+}
+export interface GenreListSection { key: string; name: string; genres: GenreValue[] }
 
 export interface NamedCount { id: number; name: string; books: number }
 export interface AlphabetGroup { prefix: string; count: number }
