@@ -11,7 +11,7 @@ import { useReaderProgress } from '../../hooks/useReaderProgress'
 import { useReaderSettings } from '../../hooks/useReaderSettings'
 import { searchBook, type SearchHit, type SearchState } from '../../lib/bookSearch'
 import {
-  chapterOf, describe, inBook, keepCentered, pageStart, placeMarks, progressAt, rangeIn, screenRect, showPosition, tidy,
+  chapterOf, describe, inBook, keepCentered, pageStart, placeMarks, progressAt, rangeIn, screenRect, showPosition, startsOn, tidy,
   type FoliateView, type Placed, type Relocation,
 } from '../../lib/foliateBook'
 import { displayName, formatDate, readerSource } from '../../lib/format'
@@ -287,14 +287,14 @@ export function BookReader({ book, conversions }: { book: BookSummary; conversio
     const v = view.current
     if (!v) return
     const { sections } = v.book
-    await searchBook<Placed>({
+    await searchBook<Placed, TextMap>({
       query, signal, onChange, sections: sections.length,
       read: async (index) => {
         const doc = await sections[index].createDocument?.()
         return doc && chapterOf(doc).map
       },
       locate: (index, match, map) => {
-        const range = rangeOf(map!, match.start, match.end)
+        const range = rangeOf(map, match.start, match.end)
         return { place: { index, cfi: v.getCFI(index, range) }, chapter: v.getProgressOf(index, range).tocItem?.label?.trim() }
       },
     })
@@ -341,11 +341,7 @@ export function BookReader({ book, conversions }: { book: BookSummary; conversio
       if (at.cfi === place.cfi) return true
       const doc = place.range?.startContainer.ownerDocument
       const range = doc && rangeIn(v, doc, at.cfi)
-      try {
-        return !!range && place.range!.comparePoint(range.startContainer, range.startOffset) === 0
-      } catch {
-        return false
-      }
+      return !!range && startsOn(v, range)
     })
   }, [marks, placed, place])
 
@@ -531,7 +527,7 @@ export function BookReader({ book, conversions }: { book: BookSummary; conversio
         />
       )}
       {menu?.kind === 'note' && (
-        <NearText key={'id' in menu.mark ? menu.mark.id : 'new'} rect={menu.rect} width={340} height={225} className="p-3" role="dialog" aria-label={t('reader.highlight')}>
+        <NearText key={'id' in menu.mark ? menu.mark.id : 'new'} rect={menu.rect} width={340} height={225} className="p-3 sm:w-[340px]" role="dialog" aria-label={t('reader.highlight')}>
           <NoteEditor
             color={menu.mark.color ?? 'yellow'} note={menu.mark.note} onCancel={() => void closeMenu()}
             onDelete={'id' in menu.mark ? () => void deleteMark(menu.mark as BookMark) : undefined}

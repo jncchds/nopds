@@ -11,8 +11,8 @@ export function NearText({ rect, width, height, children, ...props }: { rect: DO
   const y = below + height < window.innerHeight - 36 ? below : Math.max(56, rect.top - height - 8)
   return (
     <div
-      {...props} data-selection-menu data-reader-panel style={{ '--x': `${x}px`, '--y': `${y}px`, '--w': `${width}px` } as CSSProperties}
-      className={`fixed inset-x-2 bottom-10 z-30 rounded-xl border border-line bg-surface shadow-xl sm:inset-x-auto sm:top-(--y) sm:bottom-auto sm:left-(--x) sm:w-(--w) ${props.className}`}
+      {...props} data-selection-menu data-reader-panel style={{ '--x': `${x}px`, '--y': `${y}px` } as CSSProperties}
+      className={`fixed inset-x-2 bottom-10 z-30 rounded-xl border border-line bg-surface shadow-xl sm:inset-x-auto sm:top-(--y) sm:bottom-auto sm:left-(--x) ${props.className}`}
     >
       {children}
     </div>

@@ -202,6 +202,18 @@ export function screenRect(range: Range): DOMRect {
   return new DOMRect(rect.x + (frame?.x ?? 0), rect.y + (frame?.y ?? 0), rect.width, rect.height)
 }
 
+/** Whether the first character of a range is on the page being shown. foliate's own visible range leaves out lines at the edge. */
+export function startsOn(v: FoliateView, range: Range): boolean {
+  const { startContainer: node, startOffset: offset } = range
+  if (!node.isConnected) return false
+  const first = range.cloneRange()
+  if (node.nodeType === Node.TEXT_NODE && offset < (node as Text).length) first.setEnd(node, offset + 1)
+  const { x, y, height } = screenRect(first)
+  const box = v.getBoundingClientRect()
+  const middle = y + height / 2
+  return x >= box.left - 1 && x < box.right && middle >= box.top && middle < box.bottom
+}
+
 const CENTERED = 'data-nopds-centered'
 
 /** Marks paragraphs the book centers or sets to the right, so that a chosen alignment leaves them as they are. */

@@ -1,4 +1,4 @@
-import { fold, passage, textMap, type TextMap } from './textMap'
+import { fold, passage } from './textMap'
 
 export interface Match {
   /** Offsets in the raw text. */
@@ -60,15 +60,13 @@ export interface SearchState<P> {
 
 export const MAX_HITS = 500
 
-interface Section { raw: string; map?: TextMap }
-
-interface SearchOptions<P> {
+interface SearchOptions<P, S> {
   query: string
   sections: number
   /** The text of a section; undefined when it has none. */
-  read(index: number): Promise<Document | Section | undefined>
+  read(index: number): Promise<S | undefined>
   /** Where a match is, for going there, and its chapter. */
-  locate(index: number, match: Match, map: TextMap | undefined): { place: P; chapter?: string }
+  locate(index: number, match: Match, section: S): { place: P; chapter?: string }
   signal: AbortSignal
   onChange(state: SearchState<P>): void
 }
@@ -76,7 +74,7 @@ interface SearchOptions<P> {
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve))
 
 /** Searches a book section by section and reports as it goes; between sections, and every few matches, the page can breathe. */
-export async function searchBook<P>({ query, sections, read, locate, signal, onChange }: SearchOptions<P>): Promise<void> {
+export async function searchBook<P, S extends { raw: string } = { raw: string }>({ query, sections, read, locate, signal, onChange }: SearchOptions<P, S>): Promise<void> {
   const state: SearchState<P> = { query, hits: [], progress: 0, running: true, limited: false }
   let since = performance.now()
   const breathe = async () => {
@@ -91,16 +89,14 @@ export async function searchBook<P>({ query, sections, read, locate, signal, onC
       const source = await read(index)
       if (signal.aborted) return
       if (source) {
-        const map = 'nodeType' in source ? textMap(source) : source.map
-        const raw = 'nodeType' in source ? map!.raw : source.raw
         await breathe()
-        for (const match of findText(raw, query, MAX_HITS + 1 - state.hits.length)) {
+        for (const match of findText(source.raw, query, MAX_HITS + 1 - state.hits.length)) {
           if (signal.aborted) return
           if (state.hits.length === MAX_HITS) {
             state.limited = true
             break
           }
-          state.hits.push({ ...match, ...locate(index, match, map) })
+          state.hits.push({ ...match, ...locate(index, match, source) })
           await breathe()
         }
       }
