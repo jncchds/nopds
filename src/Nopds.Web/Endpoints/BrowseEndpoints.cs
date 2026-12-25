@@ -97,14 +97,14 @@ public static class BrowseEndpoints
         g.MapGet("/authors", (ScopeFactory scopes, CatalogService catalog, [AsParameters] NameListQuery q, CancellationToken ct) =>
             catalog.AuthorsAsync(scopes.Create(q.Library), q.ToQuery(), ct));
 
-        g.MapGet("/authors/{id:long}", async (long id, CatalogService catalog, CancellationToken ct) =>
-            await catalog.AuthorAsync(id, ct) is { } a ? Results.Ok(a) : Results.NotFound());
+        g.MapGet("/authors/{id:long}", async (long id, ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>
+            await catalog.AuthorAsync(scopes.Create(), id, ct) is { } a ? Results.Ok(a) : Results.NotFound());
 
         g.MapGet("/series", (ScopeFactory scopes, CatalogService catalog, [AsParameters] NameListQuery q, CancellationToken ct) =>
             catalog.SeriesAsync(scopes.Create(q.Library), q.ToQuery(), ct));
 
-        g.MapGet("/series/{id:long}", async (long id, CatalogService catalog, CancellationToken ct) =>
-            await catalog.SeriesNameAsync(id, ct) is { } s ? Results.Ok(s) : Results.NotFound());
+        g.MapGet("/series/{id:long}", async (long id, ScopeFactory scopes, CatalogService catalog, CancellationToken ct) =>
+            await catalog.SeriesNameAsync(scopes.Create(), id, ct) is { } s ? Results.Ok(s) : Results.NotFound());
 
         g.MapGet("/alphabet/{kind}", (string kind, ScopeFactory scopes, CatalogService catalog, int? library, string? lang, string? prefix,
             string? language, string? format, CancellationToken ct) =>

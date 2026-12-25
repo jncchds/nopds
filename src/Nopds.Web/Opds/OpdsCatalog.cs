@@ -322,7 +322,7 @@ public sealed class OpdsCatalog(
 
     private async Task<Feed?> AuthorAsync(CancellationToken ct)
     {
-        if (R.Long(1) is not { } id || await catalog.AuthorAsync(id, ct) is not { } author)
+        if (R.Long(1) is not { } id || await catalog.AuthorAsync(Scope(), id, ct) is not { } author)
         {
             return null;
         }
@@ -416,9 +416,9 @@ public sealed class OpdsCatalog(
 
             var title = type switch
             {
-                "a" when id is { } a => L.Format(Lang, "author.books", (await catalog.AuthorAsync(a, ct))?.Name),
-                "s" when id is { } s => L.Format(Lang, "series.books", (await catalog.SeriesNameAsync(s, ct))?.Name),
-                "g" when id is { } g => L.Format(Lang, "genre.books", (await catalog.GenreAsync((int)g, Lang, ct))?.Name),
+                "a" when id is { } a => L.Format(Lang, "author.books", (await catalog.AuthorAsync(Scope(), a, ct))?.Name),
+                "s" when id is { } s => L.Format(Lang, "series.books", (await catalog.SeriesNameAsync(Scope(), s, ct))?.Name),
+                "g" when id is { } g => L.Format(Lang, "genre.books", (await catalog.GenreAsync(Scope(), (int)g, ct))?.Name),
                 "d" => L.Get(Lang, "editions.title"),
                 "u" => L.Get(Lang, "shelf"),
                 _ => L.Get(Lang, "found.books"),
@@ -454,7 +454,7 @@ public sealed class OpdsCatalog(
 
     private async Task<Feed> AuthorSeriesAsync(long authorId, CancellationToken ct)
     {
-        var author = await catalog.AuthorAsync(authorId, ct);
+        var author = await catalog.AuthorAsync(Scope(), authorId, ct);
         var f = NewFeed($"author:{authorId}:series", $"{author?.Name}: {L.Get(Lang, "author.series")}");
         CommonLinks(f, $"search/books/as/{authorId}");
         f.Links.Add(new FeedLink(Rel.Up, R.Url($"author/{authorId}"), R.NavType));
@@ -480,8 +480,8 @@ public sealed class OpdsCatalog(
 
     private async Task<string> AuthorSeriesTitleAsync(long authorId, long seriesId, CancellationToken ct)
     {
-        var author = (await catalog.AuthorAsync(authorId, ct))?.Name ?? "";
-        var series = seriesId > 0 ? (await catalog.SeriesNameAsync(seriesId, ct))?.Name : L.Get(Lang, "author.noseries");
+        var author = (await catalog.AuthorAsync(Scope(), authorId, ct))?.Name ?? "";
+        var series = seriesId > 0 ? (await catalog.SeriesNameAsync(Scope(), seriesId, ct))?.Name : L.Get(Lang, "author.noseries");
         return $"{author}: {series}";
     }
 
