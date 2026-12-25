@@ -40,6 +40,9 @@
 - feat: mail settings for admins — a mail server (SMTP), or a Google account connected with OAuth that may only send — with a test mail; nothing about sending is shown while mail is not set up
 - feat: every user's own e-reader address, with the sender address to approve at Amazon
 - note: mail passwords and Google connections are encrypted with the keys in `keys` in the data folder; include it in backups
+- feat: follow authors and series from their pages or the Telegram bot; the new **Following** page lists new books, with a count in the menu and on the home page until you have seen them, and OPDS has a feed of them
+- feat: be told about new books by the Telegram bot, by mail, or both — one message for all of them, mail at most once a day to an address confirmed with a code, with a link that stops it without signing in; both are off until chosen
+- note: mails about new books need the address of the library in the mail settings, also for a mail server (SMTP)
 
 ## v0.1.5 — 2026-10-16
 
