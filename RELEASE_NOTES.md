@@ -36,6 +36,10 @@
 - feat: keyboard shortcuts in the reader for search, bookmarks, marks, contents and appearance
 - fix: books can no longer run scripts in the web reader or load anything from other sites; pages are sent with a Content-Security-Policy
 - perf: books with very long chapters, such as some MOBI files, open in seconds instead of up to 40
+- feat: send books to a Kindle or another e-reader by mail, from the book page and the Telegram bot; FB2, DOCX and ODT go as EPUB, and the page says when a book is on its way, sent, or why not
+- feat: mail settings for admins — a mail server (SMTP), or a Google account connected with OAuth that may only send — with a test mail; nothing about sending is shown while mail is not set up
+- feat: every user's own e-reader address, with the sender address to approve at Amazon
+- note: mail passwords and Google connections are encrypted with the keys in `keys` in the data folder; include it in backups
 
 ## v0.1.5 — 2026-10-16
 

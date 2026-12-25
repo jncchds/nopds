@@ -116,8 +116,8 @@ export function CopyField({ value, label }: { value: string; label: string }) {
   return (
     <label className="block">
       <span className="label">{label}</span>
-      <div className="flex gap-2">
-        <input className="input font-mono text-xs" readOnly value={value} onFocus={(e) => e.target.select()} />
+      <div className="flex flex-wrap gap-2">
+        <input className="input min-w-0 flex-1 basis-56 font-mono text-xs" readOnly value={value} onFocus={(e) => e.target.select()} />
         <button
           type="button"
           className="btn-secondary shrink-0"

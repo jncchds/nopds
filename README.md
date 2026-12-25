@@ -38,6 +38,7 @@ Built with **ASP.NET Core (.NET 10)**, **PostgreSQL** and a **React + TypeScript
 - Readers authenticate with HTTP Basic or a **personal feed link** (`/opds/t/<token>/`) for apps without login support
 - **KOReader progress sync** (kosync-compatible), both ways with the web reader for EPUB and PDF
 - Optional **Telegram bot**: search, book cards, file delivery, book uploads; users link their Telegram account from **Settings** with a one-time deep link (QR code for linking from a phone), no Telegram user name needed
+- Optional **Send to Kindle** (or any e-reader with a mail address), from the book page and the Telegram bot, through your mail server or a Google account; appears once an admin has set up mail
 
 **Web app**
 - Browse by alphabet (Cyrillic/Latin/digits), authors, series, genres, folders; search by words from title, author and series in any order, forgiving typos (the same on the web, in OPDS and in the Telegram bot); language and format filters
@@ -138,7 +139,7 @@ Host settings come from `appsettings.json` or environment variables (`__` separa
 | `Nopds__UploadPath`             | –                         | Folder of the upload library; uploading is off when empty (see below) |
 | `Nopds__UploadMaxMegabytes`     | `200`                     | Largest accepted upload (all files of one upload together) |
 
-Everything else (site title, public/private access, page sizes, duplicate handling, covers, converters, Telegram bot, SSO approval) is edited at runtime in **Administration → Settings**. Library options (extensions, ZIP code page, INPX, schedule, watching, soft delete, hashing) are per library.
+Everything else (site title, public/private access, page sizes, duplicate handling, covers, converters, Telegram bot, mail, SSO approval) is edited at runtime in **Administration → Settings**. Library options (extensions, ZIP code page, INPX, schedule, watching, soft delete, hashing) are per library.
 
 Behind a reverse proxy, forward `X-Forwarded-Proto` and `X-Forwarded-Host` so OPDS links use the public address.
 
@@ -161,6 +162,28 @@ Set `Nopds__UploadPath` to let users add books themselves. On start a library fo
 
   The container runs as UID 1654, so give it the host folder: `mkdir -p uploads && sudo chown 1654 uploads`.
 - Removing `Nopds__UploadPath` turns uploading off; the library stays as a regular one and private books stay private.
+
+### Mail and Send to Kindle
+
+Set up mail in **Administration → Settings → Mail**. Until it is complete and switched on, users see nothing about it; no restart is needed either way. **Send test** tries what is entered and shows the server's answer. Passwords, client secrets and Google connections are stored encrypted with the keys in `keys` inside `Nopds__DataDir` and are never shown again. Keep that folder in backups: without it they have to be entered again.
+
+**Mail server (SMTP)**: server, port, STARTTLS or TLS, user name, password and sender address. Certificates are always checked. A Gmail account works with `smtp.gmail.com`, port 587, STARTTLS and an [app password](https://support.google.com/accounts/answer/185833).
+
+**Google account**: sends through the Gmail API without a password. The library asks only for the permission to send (`gmail.send`); it can't read the mailbox.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/library/gmail.googleapis.com) make a project and turn on the **Gmail API**.
+2. Set up the consent screen and **publish** the app. While it is in "Testing", Google ends the connection after 7 days. An app for your own use needs no verification by Google; its sign-in page then warns about an unverified app, which you can click through. With Google Workspace, choose the user type *Internal* instead.
+3. Make an OAuth client of the type **Web application** with the redirect address shown in the mail settings: `https://<your-nopds-host>/api/v1/admin/mail/google/callback`. Google accepts only https with a domain name, or `http://localhost`.
+4. Enter the client ID and secret, open the library at that same address and choose **Connect Google account**.
+
+If Google ends the connection (access taken back, password changed, six months unused), sending goes off and the mail settings say so until an admin connects again. **Disconnect** also takes the permission back at Google. To remove the client secret, switch mail off, clear the client ID and save.
+
+**For users**: under **Settings → Send to Kindle or another e-reader**, enter the e-reader's mail address. Amazon drops mail from unknown senders, so add the address shown there (the sender address, or the connected Google account) to the *Approved Personal Document Email List* under [Manage Your Content and Devices](https://www.amazon.com/mycd) → Preferences → Personal Document Settings.
+
+- EPUB, PDF, TXT, RTF and HTML are sent as they are; FB2, DOCX and ODT as EPUB. Formats Amazon doesn't take and the library can't convert are not offered.
+- Amazon takes up to 50 MB per mail, many mail servers less; a personal Gmail account sends books up to about 18 MB. Set the limit in the mail settings.
+- "Sent" means the mail server took the mail. Whether it arrives is up to Amazon.
+- Up to 20 books per user and hour. Books waiting during a restart are not sent.
 
 ### Corrected metadata and covers
 
@@ -208,6 +231,7 @@ src/Nopds.Formats         FB2/EPUB/MOBI/CBZ parsers, book storage, covers, hashi
 src/Nopds.Scanner         Incremental scanner, INPX reader, scheduler, folder watcher
 src/Nopds.Conversion      EPUB 3 converters (FB2, DOCX, ODT, RTF, TXT, HTML), external converters, routing, cache
 src/Nopds.Opds            OPDS 1.2 Atom and OPDS 2.0 JSON writers
+src/Nopds.Mail            Mail settings, SMTP and Gmail API sending, books to e-readers
 src/Nopds.Telegram        Telegram bot
 src/Nopds.Web             ASP.NET Core host: API, auth, OPDS/kosync endpoints, SignalR; ClientApp/ = React SPA
 tests/Nopds.Tests         Parser, converter and integration tests
@@ -217,6 +241,7 @@ docs/                     Notes on the original SimpleOPDS architecture
 ## Acknowledgements
 
 - [SimpleOPDS](https://github.com/mitshel/sopds) by Dmitry Shelepnev — the original project this one is modelled on (catalog structure, OPDS URL scheme, INPX handling, genre list)
+- [MailKit](https://github.com/jstedfast/MailKit) — sending mail
 - [foliate-js](https://github.com/johnfactotum/foliate-js) — in-browser e-book rendering
 - [KOReader](https://github.com/koreader/koreader) — the sync protocol
 
