@@ -17,3 +17,5 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T1 merged (18a7c43), PR tests run in `.github/workflows/tests.yml`. Real KOReader not tried. For T6: MOBI with one huge section opens slowly (11-40 s). For T9: npm reports 17 advisories (2 critical).
 - Disk is tight (5 GB free on 2026-12-25; acopy's e2e stack was running): check df before each task.
 - 2026-12-25: T2 started.
+- 2026-12-25: T2 merged (fecfb7e). For T4: every change of title, authors or series must set Book.SearchText with SearchWords.TextOf. Migration takes ~2 min on 500k books. Telegram bot only compiled.
+- 2026-12-25: T3 started.
