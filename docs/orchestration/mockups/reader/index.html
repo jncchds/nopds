@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- Mockup of the reader (T6). Tokens are copied from ClientApp/src/index.css; sepia is new.
+     ?view=appearance|pdf|contents|marks|search|found|select|note  &theme=light|sepia|dark
+     ?sheet=1&theme=... puts all the views side by side at 390 px. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader: mockup</title>
+<style>
+@font-face{font-family:Lit;src:url(../../../../src/Nopds.Web/ClientApp/node_modules/@fontsource-variable/literata/files/literata-latin-wght-normal.woff2);font-weight:200 900}
+@font-face{font-family:Int;src:url(../../../../src/Nopds.Web/ClientApp/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2);font-weight:100 900}
+.light{--bg:#f6f1e8;--surface:#fffcf6;--surface-2:#efe7da;--border:#e2d6c3;--text:#2b2118;--muted:#76675a;--input:#fbf8f2;--accent:#8f4f17;--ac:#fffaf2;--faint:#8f4f171a;--danger:#b42318;--hl:.42;color-scheme:light}
+.sepia{--bg:#efe0c4;--surface:#f7ecd6;--surface-2:#e5d3b1;--border:#d5c09a;--text:#3f2e1b;--muted:#6d5839;--input:#f9f0dd;--accent:#874510;--ac:#fff8ea;--faint:#8745101f;--danger:#a51f15;--hl:.45;color-scheme:light}
+.dark{--bg:#15110d;--surface:#211a14;--surface-2:#2b221a;--border:#3b3026;--text:#ece2d2;--muted:#a6978a;--input:#15110d;--accent:#d19a4f;--ac:#1a130c;--faint:#d19a4f24;--danger:#f07167;--hl:.34;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Int,Inter,system-ui,sans-serif}
+.sheet{display:flex;gap:18px;padding:18px;background:#8a8f98;width:max-content}
+.sheet .r{width:390px;height:844px}
+.r{position:relative;width:100vw;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);overflow:hidden;container-type:inline-size}
+header{height:48px;flex:none;display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid var(--border)}
+header .t{flex:1;min-width:0;padding:0 6px}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muted{color:var(--muted)}.xs{font-size:12px}
+.ib{width:38px;height:36px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+.ib svg,.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib.on{background:var(--faint);color:var(--accent)}.ib.full svg{fill:currentColor}
+.i.s{width:16px;height:16px}
+main{flex:1;min-height:0;position:relative;display:flex}
+.nav{width:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+.book{flex:1;min-width:0;padding:40px 5%;columns:2;column-gap:7%;column-fill:auto;font:17.5px/1.6 Lit,Literata,Georgia,serif;overflow:hidden;text-align:justify;hyphens:auto}
+.book h2{font-size:1.35em;text-align:center;margin:0 0 1em}.book p{margin:0;text-indent:1.4em}
+mark{color:inherit;background:color-mix(in srgb,var(--c) calc(var(--hl)*100%),transparent)}
+.sel{background:#3b82f655;}.found{outline:2px solid var(--accent);border-radius:3px}
+.y{--c:#f2c230}.g{--c:#58b368}.b{--c:#4f9be8}.p{--c:#e8709a}
+footer{height:32px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;color:var(--muted);font-size:12px}
+.bar{height:4px;flex:1;border-radius:4px;background:var(--faint)}.bar i{display:block;width:34%;height:100%;background:var(--accent);border-radius:4px}
+.pop{position:absolute;z-index:5;background:var(--surface);border:1px solid var(--border);box-shadow:0 10px 30px #0004}
+.ap{right:52px;top:6px;width:336px;border-radius:12px;padding:14px 16px 16px}
+.row{display:flex;align-items:center;gap:10px;margin-top:12px}.row>.l{width:96px;color:var(--muted);flex:none;font-size:13px}
+.seg{display:flex;flex:1;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:var(--input)}
+.seg span{flex:1;text-align:center;padding:6px 4px;font-size:13px;color:var(--muted);white-space:nowrap}
+.seg span+span{border-left:1px solid var(--border)}.seg .on{background:var(--faint);color:var(--accent);font-weight:600}
+.step{display:flex;flex:1;align-items:center;border:1px solid var(--border);border-radius:7px;background:var(--input)}
+.step b{flex:1;text-align:center;font-weight:500;font-size:13px}.step span{width:40px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px}
+.th{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+.th div{border:1px solid var(--border);border-radius:8px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.25}
+.th b{font:600 15px Lit,serif}.th .on{box-shadow:0 0 0 2px var(--accent);border-color:transparent}
+.h{display:flex;align-items:center;font-weight:600}.h .ib{margin-left:auto;margin-right:-8px}
+.link{color:var(--accent);font-size:13px}
+.side{right:0;top:0;bottom:0;width:384px;border-width:0 0 0 1px;display:flex;flex-direction:column}
+.tabs{display:flex;align-items:center;border-bottom:1px solid var(--border);padding:0 6px;flex:none}
+.tabs span{padding:11px 10px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}.tabs .on{color:var(--accent);border-color:var(--accent)}
+.tabs .ib{margin-left:auto}
+.list{flex:1;overflow:hidden}
+.tool{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.btn{border-radius:6px;padding:6px 12px;font-weight:600;font-size:13px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.pri{background:var(--accent);color:var(--ac)}.sec{border:1px solid var(--border);color:var(--muted);font-weight:500}.gh{color:var(--muted);font-weight:500}
+.fil{display:flex;gap:6px;flex:1}.chip{padding:3px 9px;border-radius:99px;font-size:12px;color:var(--muted);border:1px solid var(--border)}.chip.on{background:var(--faint);color:var(--accent);border-color:transparent}
+.m{padding:11px 12px;border-bottom:1px solid var(--border);display:flex;gap:10px}
+.m .w{flex:1;min-width:0}.m .q{font-family:Lit,serif;border-left:3px solid var(--c);padding-left:9px;font-size:14px}
+.m .n{margin-top:6px;padding:6px 9px;border-radius:6px;background:var(--surface-2);font-size:13px}
+.m .d{display:flex;gap:6px;color:var(--muted);font-size:12px;margin-top:5px}
+.m.cur{background:var(--faint)}
+.dots{color:var(--muted);align-self:flex-start;letter-spacing:1px}
+.input{border:1px solid var(--accent);border-radius:7px;background:var(--input);padding:7px 10px;flex:1;min-width:0;display:flex;gap:8px;align-items:center}
+.grp{padding:8px 12px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.hit{padding:7px 12px;font-family:Lit,serif;font-size:14px}.hit b{color:var(--accent)}.hit.on{background:var(--faint)}
+.toc div{padding:8px 14px}.toc .on{background:var(--faint);color:var(--accent);font-weight:600}.toc .sub{padding-left:30px}
+.selm{border-radius:11px;padding:6px;display:flex;align-items:center;gap:2px}
+.dot{width:36px;height:36px;display:flex;align-items:center;justify-content:center}.dot i{width:22px;height:22px;border-radius:50%;background:var(--c)}.dot.on i{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+.lab{display:flex;gap:6px;align-items:center;padding:0 9px;height:36px;color:var(--muted);font-weight:500;font-size:13px}
+.note{border-radius:12px;width:340px;padding:12px}
+.ta{border:1px solid var(--accent);border-radius:7px;background:var(--input);min-height:84px;padding:8px 10px;margin:8px 0 10px}
+.fnd{position:absolute;z-index:4;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;border-radius:99px;padding:2px 6px;background:var(--surface);border:1px solid var(--border);box-shadow:0 6px 20px #0003}
+.pdf{flex:1;padding:16px;overflow:hidden}.pg{background:var(--pg);color:var(--pt);max-width:760px;margin:auto;height:1100px;padding:9%;font:15px/1.55 Georgia,serif;box-shadow:0 1px 6px #0003}
+.light .pg{--pg:#fff;--pt:#222}.sepia .pg{--pg:#f8ecd4;--pt:#3a2c1c}.dark .pg{--pg:#1d1916;--pt:#ddd4c8}
+@container (max-width:640px){
+ .nav{display:none}.book{columns:1;padding:26px 24px;font-size:17px}
+ .ap{left:0;right:0;top:auto;bottom:0;width:auto;border-radius:16px 16px 0 0;border-width:1px 0 0;padding-bottom:20px}
+ .side{width:auto;left:0;border:0}
+ .selm,.note{left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto;justify-content:space-between}
+ .selm .lab span{display:none}.selm .lab{padding:0 8px}
+}
+</style>
+</head>
+<body>
+<script>
+const P=new URLSearchParams(location.search),theme=P.get('theme')||'light'
+const S=(d,c='i')=>`<svg class="${c}" viewBox="0 0 24 24">${d}</svg>`
+const I={back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',mark:'<path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',aa:'<path d="M3 18 8 6l5 12M4.8 14h6.4M21 11v7"/><circle cx="18" cy="14.5" r="3"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',l:'<path d="m15 18-6-6 6-6"/>',r:'<path d="m9 18 6-6-6-6"/>',u:'<path d="m18 15-6-6-6 6"/>',d:'<path d="m6 9 6 6 6-6"/>',note:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',bin:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',exp:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'}
+const ib=(k,c='')=>`<span class="ib ${c}">${S(I[k])}</span>`
+const seg=(a,on)=>`<div class="seg">${a.map((x,i)=>`<span class="${i===on?'on':''}">${x}</span>`).join('')}</div>`
+const step=v=>`<div class="step"><span>−</span><b>${v}</b><span>+</span></div>`
+const row=(l,c)=>`<div class="row"><span class="l">${l}</span>${c}</div>`
+const themes=`<div class="th"><div style="background:linear-gradient(120deg,#f6f1e8 50%,#15110d 50%)"><b style="color:#2b2118">A</b><span style="background:#fffc;color:#222;border-radius:3px;padding:0 4px">Like app</span></div>${[['light','Light'],['sepia','Sepia'],['dark','Dark']].map(([c,n])=>`<div class="${c} ${c===theme?'on':''}" style="background:var(--bg);color:var(--text)"><b>A</b>${n}</div>`).join('')}</div>`
+const head=(t)=>`<div class="h">${t}${ib('x')}</div>`
+const text=v=>{
+ const s='<span class="sel">Curiouser and curiouser!</span>'
+ return `<h2>II. The Pool of Tears</h2><p style="text-indent:0">“${v==='select'?s:v==='note'?'<mark class="y">Curiouser and curiouser!</mark>':'Curiouser and curiouser!'}” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were getting so far off).</p>
+<p>“Oh, my poor little feet, I ${v==='search'||v==='found'?'<span class="found">wonder</span>':'wonder'} who will put on your shoes and stockings for you now, dears? I’m sure <i>I</i> shan’t be able! I shall be a great deal too far off to trouble myself about you: <mark class="g">you must manage the best way you can</mark>;—but I must be kind to them,” thought Alice, “or perhaps they won’t walk the way I want to go!”</p>
+<p>And she went on planning to herself how she would manage it. “They must go by the carrier,” she thought; “and how funny it’ll seem, sending presents to one’s own feet! And how odd the directions will look!”</p>
+<p>Just then her head struck against the roof of the hall: in fact she was now more than nine feet high, and she at once took up the little golden key and hurried off to the garden door.</p>
+<p>Poor Alice! It was as much as she could do, lying down on one side, to look through into the garden with one eye; but to get through was more hopeless than ever: she sat down and began to cry again.</p>
+<p>“You ought to be ashamed of yourself,” said Alice, “a great girl like you,” (she might well say this), “to go on crying in this way! Stop this moment, I tell you!” But she went on all the same, shedding gallons of tears, until there was a large pool all round her, about four inches deep and reaching half down the hall.</p>
+<p>After a time she heard a little pattering of feet in the distance, and she hastily dried her eyes to see what was coming.</p>`}
+const mark=(c,q,n,w,cur='')=>`<div class="m ${cur}"><div class="w">${q?`<div class="q ${c}">${q}</div>`:`<div style="display:flex;gap:8px;color:var(--accent)">${S(I.mark,'i s')}<span style="color:var(--text)">${c}</span></div>`}${n?`<div class="n">${n}</div>`:''}<div class="d">${w}</div></div><span class="dots">•••</span></div>`
+const tabs=i=>`<div class="tabs">${['Contents','Marks','Search'].map((x,k)=>`<span class="${k===i?'on':''}">${x}</span>`).join('')}${ib('x')}</div>`
+const V={
+ appearance:()=>`<div class="pop ap">${head('Appearance')}${themes}${row('Font',seg(['Book’s','Serif','Sans'],1))}${row('Size',step('115%'))}${row('Line spacing',step('1.6'))}${row('Margins',seg(['Narrow','Normal','Wide'],1))}${row('Line width',seg(['Short','Normal','Long'],1))}${row('Alignment',seg(['Book’s','Left','Justified'],2))}${row('Layout',seg(['Pages','Scroll'],0))}<div class="row" style="justify-content:space-between"><span class="xs muted">Kept on this device</span><span class="link">Reset</span></div></div>`,
+ pdf:()=>`<div class="pop ap">${head('Appearance')}${themes}${row('Zoom',step('124%'))}${row('',seg(['Fit to width'],0))}${row('Page colours',seg(['Match theme','Original'],0))}</div>`,
+ contents:()=>`<div class="pop side">${tabs(0)}<div class="list toc" style="padding-top:6px">${['I. Down the Rabbit-Hole','II. The Pool of Tears','III. A Caucus-Race and a Long Tale','IV. The Rabbit Sends in a Little Bill','V. Advice from a Caterpillar','VI. Pig and Pepper','VII. A Mad Tea-Party','VIII. The Queen’s Croquet-Ground','IX. The Mock Turtle’s Story'].map((x,i)=>`<div class="${i===1?'on':''}">${x}</div>`).join('')}</div></div>`,
+ marks:()=>`<div class="pop side">${tabs(1)}<div class="tool"><div class="fil"><span class="chip on">All 6</span><span class="chip">Bookmarks 2</span><span class="chip">Highlights 4</span></div><span class="btn sec">${S(I.exp,'i s')}Export</span></div><div class="list">
+${mark('Bookmark','','','I. Down the Rabbit-Hole · 4% · 21 Dec')}${mark('y','Curiouser and curiouser!','Compare with the Ukrainian translation, ch. 2','II. The Pool of Tears · 9% · 23 Dec')}${mark('g','you must manage the best way you can','','II. The Pool of Tears · 9% · 23 Dec','cur')}${mark('Bookmark','','','VII. A Mad Tea-Party · 54% · 24 Dec')}${mark('b','If you knew Time as well as I do, you wouldn’t talk about wasting <i>it</i>. It’s <i>him</i>.','','VII. A Mad Tea-Party · 57% · 24 Dec')}
+<div class="grp" style="padding-top:14px">Not found in this copy</div>${mark('p','“Begin at the beginning,” the King said gravely','For the epigraph','XII. Alice’s Evidence · 93% · 2 Dec')}</div></div>`,
+ search:()=>`<div class="pop side">${tabs(2)}<div class="tool"><div class="input">${S(I.search,'i s')}<span style="flex:1">wonder</span>${S(I.x,'i s')}</div></div><div class="tool" style="padding:6px 12px"><span class="xs muted" style="flex:1">12 found so far · 40% searched</span><span class="btn gh" style="padding:3px 8px">Stop</span></div><div class="list">
+<div class="grp">I. Down the Rabbit-Hole · 4</div><div class="hit">…it occurred to her that she ought to have <b>wonder</b>ed at this…</div><div class="hit">“I <b>wonder</b> how many miles I’ve fallen by this time?”…</div><div class="hit">…but then I <b>wonder</b> what Latitude or Longitude I’ve got to?…</div><div class="hit">“I <b>wonder</b> if I shall fall right through the earth!”…</div>
+<div class="grp">II. The Pool of Tears · 5</div><div class="hit on">…my poor little feet, I <b>wonder</b> who will put on your shoes…</div><div class="hit">I <b>wonder</b> if I’ve been changed in the night?…</div><div class="hit">“I <b>wonder</b> what they’ll do next!…</div></div></div>`,
+ found:()=>`<div class="fnd">${ib('u')}<span class="xs" style="padding:0 4px;white-space:nowrap">5 of 12 · wonder</span>${ib('d')}${ib('x')}</div>`,
+ select:()=>`<div class="pop selm" style="left:14%;top:142px">${['y','g','b','p'].map(c=>`<span class="dot ${c}"><i></i></span>`).join('')}<span class="sep"></span><span class="lab">${S(I.note,'i s')}<span>Note</span></span><span class="lab">${S(I.copy,'i s')}<span>Copy</span></span><span class="lab">${S(I.search,'i s')}<span>Find</span></span></div>`,
+ note:()=>`<div class="pop note" style="left:14%;top:142px"><div style="display:flex;align-items:center">${['y','g','b','p'].map((c,i)=>`<span class="dot ${c} ${i?'':'on'}"><i></i></span>`).join('')}<span style="flex:1"></span>${ib('bin')}</div><div class="ta">Compare with the Ukrainian translation, ch. 2|</div><div style="display:flex;justify-content:flex-end;gap:8px"><span class="btn gh">Cancel</span><span class="btn pri">Save</span></div></div>`,
+}
+const reader=v=>`<div class="r ${theme}"><header>${ib('back')}<div class="t"><div class="cut" style="font-weight:500">${v==='pdf'?'Euclid’s Elements':'Alice’s Adventures in Wonderland'}</div><div class="cut xs muted">${v==='pdf'?'Book I':'II. The Pool of Tears'}</div></div>${ib('search',v==='search'?'on':'')}${ib('mark',v==='marks'?'on full':'')}${ib('aa',v==='appearance'||v==='pdf'?'on':'')}${ib('list',v==='contents'||v==='marks'?'on':'')}</header>
+<main><div class="nav">${S(I.l)}</div>${v==='pdf'?`<div class="pdf"><div class="pg"><h2>Proposition 1</h2><p>On a given finite straight line to construct an equilateral triangle.</p><p>Let AB be the given finite straight line. Thus it is required to construct an equilateral triangle on the straight line AB. With centre A and distance AB let the circle BCD be described; again, with centre B and distance BA let the circle ACE be described.</p></div></div>`:`<div class="book">${text(v)}</div>`}<div class="nav">${S(I.r)}</div>${V[v]()}</main>
+<footer><div class="bar"><i style="width:9%"></i></div>${v==='pdf'?'<span>18 / 204</span>':''}<span>9%</span></footer></div>`
+document.body.innerHTML=P.get('sheet')?`<div class="sheet">${Object.keys(V).map(reader).join('')}</div>`:reader(P.get('view')||'appearance')
+</script>
+</body>
+</html>

@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<DatabaseInitializer>();
         services.AddScoped<Browse.CatalogService>();
         services.AddScoped<Reading.UserShelves>();
+        services.AddScoped<Reading.UserMarks>();
         services.AddSingleton<Uploads.UploadLibrary>();
         return services;
     }

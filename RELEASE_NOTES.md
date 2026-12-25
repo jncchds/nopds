@@ -29,6 +29,13 @@
 - feat: a "want to read" button on book cards in the Telegram bot
 - feat: "continue reading" lists the books with the status "reading"
 - note: existing reading positions become statuses on the first start after this update; books only opened or downloaded get none
+- feat: reader appearance — font (the book's, serif or sans), size, line spacing, margins, line width, alignment, pages or continuous scrolling, and a light, sepia or dark theme of its own; kept on the device
+- feat: bookmarks in every format, and highlights in four colors with notes in all but PDF and CBZ; private to each user, kept when the history is cleared, shown again if a changed book still has the passage and listed as "not found in this copy" if not
+- feat: export of a book's highlights and notes as a Markdown file
+- feat: search inside a book, PDFs included, with next and previous match
+- feat: keyboard shortcuts in the reader for search, bookmarks, marks, contents and appearance
+- fix: books can no longer run scripts in the web reader or load anything from other sites; pages are sent with a Content-Security-Policy
+- perf: books with very long chapters, such as some MOBI files, open in seconds instead of up to 40
 
 ## v0.1.5 — 2026-10-16
 

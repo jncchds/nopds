@@ -22,6 +22,7 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
     public DbSet<BookStatus> BookStatuses => Set<BookStatus>();
     public DbSet<Shelf> Shelves => Set<Shelf>();
     public DbSet<ShelfBook> ShelfBooks => Set<ShelfBook>();
+    public DbSet<BookMark> BookMarks => Set<BookMark>();
     public DbSet<KoreaderProgress> KoreaderProgress => Set<KoreaderProgress>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Setting> Settings => Set<Setting>();
@@ -181,6 +182,19 @@ public class NopdsDbContext(DbContextOptions<NopdsDbContext> options) : Identity
         {
             e.HasKey(x => new { x.ShelfId, x.BookId });
             e.HasOne(x => x.Shelf).WithMany(x => x.Books).HasForeignKey(x => x.ShelfId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BookMark>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.BookId });
+            e.Property(x => x.Location).HasMaxLength(BookMark.MaxLocation);
+            e.Property(x => x.Chapter).HasMaxLength(BookMark.MaxChapter);
+            e.Property(x => x.Quote).HasMaxLength(BookMark.MaxQuote);
+            e.Property(x => x.Before).HasMaxLength(BookMark.MaxContext);
+            e.Property(x => x.After).HasMaxLength(BookMark.MaxContext);
+            e.Property(x => x.Note).HasMaxLength(BookMark.MaxNote);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Cascade);
         });
 

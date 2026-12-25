@@ -156,6 +156,27 @@ export interface ShelfItem { book: BookSummary; progress: number; finished: bool
 /** Newest reading position: `location` when it came from the web reader, `koreaderPosition` when from KOReader. */
 export interface Progress { bookId: number; location?: string; koreaderPosition?: string; progress: number; finished: boolean; updatedAt?: string }
 
+export type MarkColor = 'yellow' | 'green' | 'blue' | 'pink'
+
+/** A place (bookmark) or passage (highlight) the user marked in a book. */
+export interface BookMark {
+  id: number
+  kind: 'bookmark' | 'highlight'
+  /** EPUB CFI, or the page of a PDF. */
+  location: string
+  progress: number
+  chapter?: string
+  quote?: string
+  before?: string
+  after?: string
+  color: MarkColor
+  note?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type NewMark = Pick<BookMark, 'kind' | 'location' | 'progress'> & Partial<Pick<BookMark, 'chapter' | 'quote' | 'before' | 'after' | 'color' | 'note'>>
+
 // ---- admin
 export interface LibraryDto {
   id: number
