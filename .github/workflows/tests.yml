@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tests-}-}
+  group: tests-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "22" # as in docker/Dockerfile
           cache: npm
           cache-dependency-path: src/Nopds.Web/ClientApp/package-lock.json
 
