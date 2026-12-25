@@ -29,6 +29,12 @@ public class Book
     /// <summary>Normalized title used for sorting and prefix/substring search.</summary>
     public required string SearchTitle { get; set; }
 
+    /// <summary>
+    /// Words of the title, authors and series, for word search (<see cref="Text.SearchWords.TextOf"/>).
+    /// Whatever changes one of them has to set it again.
+    /// </summary>
+    public string SearchText { get; set; } = "";
+
     public string? Annotation { get; set; }
     public string? DocDate { get; set; }
     public string? Lang { get; set; }

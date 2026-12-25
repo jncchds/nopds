@@ -193,23 +193,30 @@ internal sealed class ScanWriter(IDbContextFactory<NopdsDbContext> dbFactory, Ge
         book.Cover = CoverState.Unknown;
         book.DeletedAt = null;
 
+        // Search looks at the stored names, so only authors and series that are linked count.
+        var searchable = new List<string> { book.SearchTitle };
         short pos = 0;
         foreach (var a in authors)
         {
-            if (_authors.TryGetValue(TextNormalizer.Truncate(TextNormalizer.SearchKey(a), 256), out var authorId))
+            var key = TextNormalizer.Truncate(TextNormalizer.SearchKey(a), 256);
+            if (_authors.TryGetValue(key, out var authorId))
             {
+                searchable.Add(key);
                 book.Authors.Add(new BookAuthor { AuthorId = authorId, Position = pos++ });
             }
         }
 
         foreach (var s in m.Series.DistinctBy(s => s.Name))
         {
-            if (_series.TryGetValue(TextNormalizer.Truncate(TextNormalizer.SearchKey(s.Name), 256), out var seriesId)
-                && book.Series.All(x => x.SeriesId != seriesId))
+            var key = TextNormalizer.Truncate(TextNormalizer.SearchKey(s.Name), 256);
+            if (_series.TryGetValue(key, out var seriesId) && book.Series.All(x => x.SeriesId != seriesId))
             {
+                searchable.Add(key);
                 book.Series.Add(new BookSeries { SeriesId = seriesId, SerNo = s.Number });
             }
         }
+
+        book.SearchText = SearchWords.TextOf(searchable);
 
         foreach (var g in m.Genres.Select(NormalizeGenre).Distinct())
         {

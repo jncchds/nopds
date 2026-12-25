@@ -11,6 +11,7 @@ public sealed record Scope(int[]? AllowedLibraries, int? LibraryId, bool HideDup
 
 public enum TextMatch
 {
+    /// <summary>Every word of the text, in any order: in a book's title, authors or series, or in the name.</summary>
     Contains,
     Begins,
     Exact,
@@ -49,7 +50,10 @@ public sealed record BookQuery
     public string? BookLanguage { get; init; }
 
     public string? Format { get; init; }
-    public BookSort Sort { get; init; } = BookSort.Title;
+
+    /// <summary>Null: by relevance for a word search (<see cref="TextMatch.Contains"/>), by title otherwise.</summary>
+    public BookSort? Sort { get; init; }
+
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 60;
     public bool CountTotal { get; init; }
@@ -69,7 +73,8 @@ public sealed record NameQuery
     public bool CountTotal { get; init; }
 }
 
-public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, bool HasNext, long? Total);
+/// <param name="Similar">Nothing has the searched words; these come close (typos).</param>
+public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, bool HasNext, long? Total, bool Similar = false);
 
 public sealed record AuthorRef(long Id, string Name);
 
@@ -112,5 +117,8 @@ public sealed record LibraryInfo(int Id, string Name, int Books, DateTimeOffset?
 public sealed record CatalogNode(long Id, string Name, string Path, CatalogType Type, int? LibraryId);
 
 public sealed record CatalogListing(CatalogNode? Current, IReadOnlyList<CatalogNode> Breadcrumbs, IReadOnlyList<CatalogNode> Children, Page<BookSummary> Books);
+
+/// <summary>Values worth offering as filters: languages without region, and file formats.</summary>
+public sealed record FilterValues(IReadOnlyList<string> Languages, IReadOnlyList<string> Formats);
 
 public sealed record Stats(long Books, long Authors, long Series, long Genres, long Libraries, DateTimeOffset? LastScan);

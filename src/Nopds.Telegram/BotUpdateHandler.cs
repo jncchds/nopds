@@ -368,7 +368,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.more"), $"q:{kind}:{qid}:{page + 1}")]);
         }
 
-        var title = L.Get(caller.Lang, kind == 'a' ? "found.authors" : "found.series");
+        var title = L.Get(caller.Lang, (result.Similar ? "similar." : "found.") + (kind == 'a' ? "authors" : "series"));
         await bot.SendMessage(chat, $"{title}: {text}", replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
     }
 
@@ -394,7 +394,7 @@ internal sealed class BotUpdateHandler(IServiceScopeFactory scopes, SettingsStor
             rows.Add([InlineKeyboardButton.WithCallbackData(L.Get(caller.Lang, "tg.more"), $"{pagePrefix}:{page + 1}")]);
         }
 
-        await bot.SendMessage(chat, L.Get(caller.Lang, "found.books"), replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
+        await bot.SendMessage(chat, L.Get(caller.Lang, result.Similar ? "similar.books" : "found.books"), replyMarkup: new InlineKeyboardMarkup(rows), cancellationToken: ct);
     }
 
     private async Task BookCardAsync(ITelegramBotClient bot, long chat, IServiceProvider sp, Caller caller, long id, CancellationToken ct)
