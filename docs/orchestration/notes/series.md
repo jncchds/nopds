@@ -19,3 +19,5 @@ Run with the `orchestrate-tasks` skill. Docs in `docs/orchestration/` on branch 
 - 2026-12-25: T2 started.
 - 2026-12-25: T2 merged (fecfb7e). For T4: every change of title, authors or series must set Book.SearchText with SearchWords.TextOf. Migration takes ~2 min on 500k books. Telegram bot only compiled.
 - 2026-12-25: T3 started.
+- 2026-12-25: T3 merged (9f6ed4c). Docker image not built and PDFium not loaded in the runtime image: T9 must check that for amd64 and arm64 in CI without publishing, before the PR is ready. Reader is split into ReaderFrame, useReaderProgress and two readers (T6 builds on it).
+- 2026-12-25: T4 started. It waits for the user's OK on the edit form mockup.
