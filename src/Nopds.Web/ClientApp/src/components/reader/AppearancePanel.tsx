@@ -105,7 +105,7 @@ export function BookAppearance({ settings, onChange }: { settings: ReaderSetting
         <Choice value={settings.margins} onChange={(margins) => set({ margins })} options={[['narrow', t('reader.narrow')], ['normal', t('reader.normal')], ['wide', t('reader.wide')]]} />
       </Row>
       <Row label={t('reader.width')}>
-        <Choice value={settings.width} onChange={(width) => set({ width })} options={[['short', t('reader.short')], ['normal', t('reader.normal')], ['long', t('reader.long')]]} />
+        <Choice value={settings.width} onChange={(width) => set({ width })} options={[['short', t('reader.short')], ['normal', t('reader.widthNormal')], ['long', t('reader.long')]]} />
       </Row>
       <Row label={t('reader.align')}>
         <Choice value={settings.align} onChange={(align) => set({ align })} options={[['book', own], ['left', t('reader.alignLeft')], ['justify', t('reader.alignJustify')]]} />

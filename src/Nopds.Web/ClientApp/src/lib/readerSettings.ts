@@ -96,9 +96,8 @@ export function bookStyles(settings: ReaderSettings, theme: ShownTheme, fontFace
   if (settings.spacing) rules.push(`body, body *:not(${CODE}, sub, sup, ruby, rt) { line-height: ${settings.spacing} !important; }`)
   if (settings.align !== 'book') {
     const justify = settings.align === 'justify'
-    // Centered text, such as headings and poems, stays: only plain text blocks change.
-    rules.push(`body, p, li, blockquote, dd { text-align: ${justify ? 'justify' : 'start'} !important; hyphens: ${justify ? 'auto' : 'manual'} !important; }`)
-    rules.push(`[align="center"], center, center * { text-align: center !important; }`)
+    // Centered text, such as titles and poems, stays; see keepCentered.
+    rules.push(`body, :is(p, li, blockquote, dd):not([data-nopds-centered]) { text-align: ${justify ? 'justify' : 'start'} !important; hyphens: ${justify ? 'auto' : 'manual'} !important; }`)
   }
   return [`html { color: ${fg}; } body { line-height: 1.5; } a { color: ${link}; }`, rules.join('\n')]
 }

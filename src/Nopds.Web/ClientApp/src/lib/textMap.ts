@@ -7,7 +7,7 @@ const BLOCK = new Set('address article aside blockquote body br caption dd div d
 const SKIPPED = new Set(['script', 'style', 'noscript', 'template'])
 const SPACE = /\s/
 /** Soft hyphens, zero-width characters and stress marks: there for typesetting, nobody types them. */
-const INVISIBLE = /[\u00ad\u0301\u200b-\u200d\u2060\ufeff]/
+const INVISIBLE = /\u0301|[\u00ad\u200b-\u200d\u2060\ufeff]/
 const APOSTROPHE = /[\u2018\u2019\u02bc\u02b9\u2032`]/
 const QUOTE = /[\u201c-\u201f\u00ab\u00bb]/
 

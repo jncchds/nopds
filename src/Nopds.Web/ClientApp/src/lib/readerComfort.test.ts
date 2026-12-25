@@ -50,7 +50,7 @@ group('search', () => {
 
   const run = async (texts: (string | undefined | Error)[], signal = new AbortController().signal) => {
     const states: SearchState<number>[] = []
-    await searchBook({
+    await searchBook<number>({
       query: 'cat', sections: texts.length, signal, onChange: (s) => states.push(s),
       read: async (i) => {
         const raw = texts[i]
